@@ -18,6 +18,17 @@ enum SchemaKind {
     ZiweiOverview,
     ZiweiScope,
     ZiweiTopic,
+    Qimen,
+    Daliuren,
+    Jinkoujue,
+    Meihua,
+    Heluo,
+    Liuyao,
+    Natal,
+    Transits,
+    Firdaria,
+    Relocation,
+    Vedic,
 }
 
 #[derive(Clone, Copy)]
@@ -28,7 +39,7 @@ pub struct ToolSpec {
     schema: SchemaKind,
 }
 
-const TOOL_SPECS: [ToolSpec; 10] = [
+const TOOL_SPECS: [ToolSpec; 21] = [
     ToolSpec {
         name: "bazi_chart",
         title: "八字排盘",
@@ -88,6 +99,72 @@ const TOOL_SPECS: [ToolSpec; 10] = [
         title: "紫微专题分析",
         description: "适用场景: 针对自我、事业、财富、关系、健康、家庭聚合本命与流年证据。不要直接输出最终断语。下一步: 对关键宫位调用 ziwei_palace_detail 或 ziwei_scope_detail。",
         schema: SchemaKind::ZiweiTopic,
+    },
+    ToolSpec {
+        name: "qimen_chart",
+        title: "奇门遁甲排盘",
+        description: "适用场景: 依节气和时柱起拆补转盘奇门。不要据单宫断吉凶。下一步: 核对用神与九宫状态。",
+        schema: SchemaKind::Qimen,
+    },
+    ToolSpec {
+        name: "daliuren_chart",
+        title: "大六壬排盘",
+        description: "适用场景: 按正时、活时或报数查看四课三传。不要以单一神煞断事。下一步: 对照天地盘与年命上神。",
+        schema: SchemaKind::Daliuren,
+    },
+    ToolSpec {
+        name: "jinkoujue_chart",
+        title: "金口诀排盘",
+        description: "适用场景: 按地分或报数列出四位。不要直接推断事情成败。下一步: 核对贵神、将神和四位生克。",
+        schema: SchemaKind::Jinkoujue,
+    },
+    ToolSpec {
+        name: "meihua_divine",
+        title: "梅花易数起卦",
+        description: "适用场景: 按农历时间或报数起卦。不要替代具体问题的判断。下一步: 比较本互变卦的体用。",
+        schema: SchemaKind::Meihua,
+    },
+    ToolSpec {
+        name: "heluo_chart",
+        title: "河洛理数排盘",
+        description: "适用场景: 查看先后天卦、元堂与运爻。不要以卦名断命。下一步: 传入 targetYear 展开流年和流月。",
+        schema: SchemaKind::Heluo,
+    },
+    ToolSpec {
+        name: "liuyao_chart",
+        title: "六爻纳甲装卦",
+        description: "适用场景: 按六爻、铜钱结果、时间或数字装卦。不要替用户断事。下一步: 对照世应、动变与月日关系。",
+        schema: SchemaKind::Liuyao,
+    },
+    ToolSpec {
+        name: "astro_natal",
+        title: "西洋占星本命盘",
+        description: "适用场景: 查看热带黄经、顺逆与本命相位。不要由星位直接判断性格。下一步: 提供经纬度查看四轴与整宫。",
+        schema: SchemaKind::Natal,
+    },
+    ToolSpec {
+        name: "astro_transits",
+        title: "占星精确行运与日月食",
+        description: "适用场景: 扫描指定公历年或日期区间的相位与食相。不要将命中视为事件预言。下一步: 缩小日期范围核对驻停与容许度。",
+        schema: SchemaKind::Transits,
+    },
+    ToolSpec {
+        name: "astro_firdaria_profection",
+        title: "法达星限与年主星限",
+        description: "适用场景: 按昼夜盘列出法达与周岁年主。不要以星限断定结果。下一步: 提供目标年与出生地坐标核对年主星。",
+        schema: SchemaKind::Firdaria,
+    },
+    ToolSpec {
+        name: "astro_relocation",
+        title: "太阳返照与ACG地理重定位",
+        description: "适用场景: 比较本命或太阳返照在各城市的轴线与宫位。不要按主观偏好评分。下一步: 核对城市坐标和合相误差。",
+        schema: SchemaKind::Relocation,
+    },
+    ToolSpec {
+        name: "vedic_dasha",
+        title: "印度占星大运推演",
+        description: "适用场景: 按 Lahiri 月宿计算 Vimshottari 运期。不要直接推断运势。下一步: 选定短期窗口展开三级小运。",
+        schema: SchemaKind::Vedic,
     },
 ];
 
@@ -257,8 +334,21 @@ fn schema(kind: SchemaKind) -> JsonObject {
             &["birthDatetime", "gender", "targetDatetime", "topic"],
             ZiweiCommon::Runtime,
         ),
+        SchemaKind::Qimen => multi::qimen(),
+        SchemaKind::Daliuren => multi::daliuren(),
+        SchemaKind::Jinkoujue => multi::jinkoujue(),
+        SchemaKind::Meihua => multi::meihua(),
+        SchemaKind::Heluo => multi::heluo(),
+        SchemaKind::Liuyao => multi::liuyao(),
+        SchemaKind::Natal => multi::natal(),
+        SchemaKind::Transits => multi::transits(),
+        SchemaKind::Firdaria => multi::firdaria(),
+        SchemaKind::Relocation => multi::relocation(),
+        SchemaKind::Vedic => multi::vedic(),
     }
 }
+
+mod multi;
 
 fn string(description: &'static str) -> Value {
     json!({"type": "string", "description": description})
@@ -354,9 +444,20 @@ mod tests {
                 "ziwei_horoscope_overview",
                 "ziwei_scope_detail",
                 "ziwei_topic_context",
+                "qimen_chart",
+                "daliuren_chart",
+                "jinkoujue_chart",
+                "meihua_divine",
+                "heluo_chart",
+                "liuyao_chart",
+                "astro_natal",
+                "astro_transits",
+                "astro_firdaria_profection",
+                "astro_relocation",
+                "vedic_dasha",
             ]
         );
-        assert_eq!(tools.len(), 10);
+        assert_eq!(tools.len(), 21);
     }
 
     #[test]

@@ -1,7 +1,7 @@
 use rs_mcp_lunar::{contract::server_info_text, mcp::protocol};
 use serde_json::{Value, json};
 
-const TOOL_NAMES: [&str; 10] = [
+const TOOL_NAMES: [&str; 21] = [
     "bazi_chart",
     "bazi_structure",
     "bazi_timeline",
@@ -12,6 +12,17 @@ const TOOL_NAMES: [&str; 10] = [
     "ziwei_horoscope_overview",
     "ziwei_scope_detail",
     "ziwei_topic_context",
+    "qimen_chart",
+    "daliuren_chart",
+    "jinkoujue_chart",
+    "meihua_divine",
+    "heluo_chart",
+    "liuyao_chart",
+    "astro_natal",
+    "astro_transits",
+    "astro_firdaria_profection",
+    "astro_relocation",
+    "vedic_dasha",
 ];
 
 const LEGACY_TOOL_NAMES: [&str; 11] = [
@@ -76,9 +87,9 @@ fn exposes_exact_tool_surface_and_schema_boundaries() {
     assert_eq!(names, TOOL_NAMES);
     for tool in tools {
         let description = tool["description"].as_str().expect("description");
-        assert!(description.contains("适用场景"));
+        assert!(description.contains("适用场景:"));
         assert!(description.contains("不要"));
-        assert!(description.contains("下一步"));
+        assert!(description.contains("下一步:"));
         assert!(tool.get("outputSchema").is_none());
         assert_eq!(tool["execution"]["taskSupport"], "forbidden");
     }
@@ -139,9 +150,43 @@ fn all_ten_tools_return_markdown_only() {
         ),
     ];
 
-    for (name, arguments, title) in cases {
+    // FNV-1a fingerprints of the original registry entry, full Markdown,
+    // and the error for {}. Taken from the unmodified ten-tool Worker.
+    let baseline: [(u64, u64, u64); 10] = [
+        (0x60c44a10ca089877, 0xcaf51cd6e6782ed9, 0x3e7df3167debdb25),
+        (0x403d8df34ab0205e, 0x3a56f7f51fc593c8, 0x609e35076b4e7264),
+        (0x60fc5e36293f5984, 0xc13d9865357814c0, 0xaafdce7628af9368),
+        (0xbe63d7c487f58b7c, 0xa6cbeaf2e9c79f69, 0x4b0b205f6aff25f7),
+        (0x867b0cdff94812d6, 0x81a5cfab010b0fa9, 0x96074aeb892f9f05),
+        (0xb3ea406aae1e8fca, 0xb2ba05f0404b060a, 0x9c73821e53dc5cc5),
+        (0xdca3df2a5db92f09, 0xb7e0585bdbf28bd5, 0x569991badd5cb332),
+        (0xcf4a6b2dfe6e4ea8, 0x84f4ed4388e7a1a6, 0xd788b5a60a14db07),
+        (0x36f7154a58027df3, 0xc15b9cfa9573da65, 0x80d42c0251c31ece),
+        (0x187d623157280f99, 0xf7b719768f0e622a, 0x761044a601c1fc20),
+    ];
+    fn fingerprint(s: &str) -> u64 {
+        s.bytes().fold(0xcbf29ce484222325u64, |h, b| {
+            (h ^ u64::from(b)).wrapping_mul(0x100000001b3)
+        })
+    }
+    let listing = request("tools/list", json!({}));
+    for (i, (name, arguments, title)) in cases.into_iter().enumerate() {
         let result = call_tool(name, arguments);
         let text = markdown(&result);
+        let (registry, output, error) = baseline[i];
+        assert_eq!(
+            fingerprint(&listing["result"]["tools"][i].to_string()),
+            registry,
+            "{name} metadata"
+        );
+        assert_eq!(fingerprint(text), output, "{name} Markdown");
+        let bad = call_tool(name, json!({}));
+        assert_eq!(bad["isError"], true);
+        assert_eq!(
+            fingerprint(bad["content"][0]["text"].as_str().expect("error text")),
+            error,
+            "{name} error"
+        );
         assert!(text.contains(title), "{name}");
         assert!(text.lines().any(|line| line.starts_with("| ")), "{name}");
     }
@@ -243,6 +288,107 @@ fn invalid_arguments_are_text_tool_errors() {
                 .as_str()
                 .expect("error text")
                 .is_empty()
+        );
+    }
+}
+
+#[test]
+fn appended_tools_publish_schemas_and_bounded_markdown() {
+    let listing = request("tools/list", json!({}));
+    let cases = [
+        (
+            "qimen_chart",
+            "奇门遁甲排盘",
+            json!({"datetime":"2003-01-06 01:30"}),
+            "datetime yearStem dayMasterStem",
+        ),
+        (
+            "daliuren_chart",
+            "大六壬排盘",
+            json!({"datetime":"2003-01-06 01:30"}),
+            "datetime zhanShi numberSum guiRenRule birthYearGz gender virtualAge",
+        ),
+        (
+            "jinkoujue_chart",
+            "金口诀排盘",
+            json!({"datetime":"2003-01-06 01:30","number":3}),
+            "datetime difen number guiRenRule",
+        ),
+        (
+            "meihua_divine",
+            "梅花易数起卦",
+            json!({"datetime":"2003-01-06 01:30","mode":"time"}),
+            "mode datetime num1 num2 num3 hourBranch includeHour",
+        ),
+        (
+            "heluo_chart",
+            "河洛理数排盘",
+            json!({"datetime":"2003-01-06 01:30","gender":"男"}),
+            "datetime gender targetYear yuan",
+        ),
+        (
+            "liuyao_chart",
+            "六爻纳甲装卦",
+            json!({"datetime":"2003-01-06 01:30","mode":"time"}),
+            "datetime mode lines num1 num2 num3",
+        ),
+        (
+            "astro_natal",
+            "西洋占星本命盘",
+            json!({"datetime":"2003-01-06 01:30"}),
+            "datetime tzOffsetHours lat lon orb",
+        ),
+        (
+            "astro_transits",
+            "占星精确行运与日月食",
+            json!({"birthDatetime":"2003-01-06 01:30","year":2023}),
+            "birthDatetime tzOffsetHours year startDate endDate transitPlanets maxOrb includeEclipses",
+        ),
+        (
+            "astro_firdaria_profection",
+            "法达星限与年主星限",
+            json!({"birthDatetime":"2003-01-06 01:30"}),
+            "birthDatetime tzOffsetHours isDayBirth lat lon targetYear",
+        ),
+        (
+            "astro_relocation",
+            "太阳返照与ACG地理重定位",
+            json!({"birthDatetime":"2003-01-06 01:30"}),
+            "birthDatetime tzOffsetHours solarReturnYear cities angleOrb",
+        ),
+        (
+            "vedic_dasha",
+            "印度占星大运推演",
+            json!({"birthDatetime":"2003-01-06 01:30"}),
+            "birthDatetime tzOffsetHours startYear endYear includePratyantardasha",
+        ),
+    ];
+    for (i, (name, title, input, fields)) in cases.into_iter().enumerate() {
+        let entry = &listing["result"]["tools"][10 + i];
+        assert_eq!(entry["name"], name);
+        assert_eq!(entry["title"], title);
+        let props = entry["inputSchema"]["properties"]
+            .as_object()
+            .expect("schema properties");
+        assert_eq!(props.len(), fields.split_whitespace().count());
+        for key in fields.split_whitespace() {
+            assert!(props.contains_key(key), "{name} {key}")
+        }
+        let result = call_tool(name, input);
+        let body = markdown(&result);
+        assert!(body.starts_with(&format!("# {title}")), "{name}");
+        assert!(body.lines().any(|l| l.starts_with("| --- |")), "{name}");
+        assert!(
+            body.lines().last().is_some_and(|l| l.starts_with("边界: ")),
+            "{name}"
+        );
+        assert!(body.len() <= 12 * 1024, "{name}: {} bytes", body.len());
+        let invalid = call_tool(name, json!({}));
+        assert_eq!(invalid["isError"], true, "{name}");
+        assert!(
+            invalid["content"][0]["text"]
+                .as_str()
+                .is_some_and(|s| s.contains("-32602"))
         );
     }
 }

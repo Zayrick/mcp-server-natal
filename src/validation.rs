@@ -119,7 +119,7 @@ fn reference_issue(
     match error.kind() {
         ValidationErrorKind::Required { property } => {
             let property = property.as_str()?.to_owned();
-            let expected = property_type(schema, &property)?;
+            let expected = property_type(schema, &path, &property)?;
             let mut path = path;
             path.push(property);
             Some(ReferenceIssue::InvalidType(InvalidTypeIssue {
@@ -162,17 +162,29 @@ fn reference_issue(
                 message: format!("Invalid option: expected one of {choices}"),
             }))
         }
+        ValidationErrorKind::MinItems { limit } | ValidationErrorKind::MaxItems { limit } => {
+            let maximum = matches!(error.kind(), ValidationErrorKind::MaxItems { .. });
+            Some(range_issue(maximum, Value::from(*limit), path, "array"))
+        }
         ValidationErrorKind::Minimum { limit } => Some(range_issue(
             false,
             limit.clone(),
             path,
-            is_safe_integer_limit(limit),
+            if is_safe_integer_limit(limit) {
+                "int"
+            } else {
+                "number"
+            },
         )),
         ValidationErrorKind::Maximum { limit } => Some(range_issue(
             true,
             limit.clone(),
             path,
-            is_safe_integer_limit(limit),
+            if is_safe_integer_limit(limit) {
+                "int"
+            } else {
+                "number"
+            },
         )),
         _ => None,
     }
@@ -182,12 +194,16 @@ fn range_issue(
     maximum: bool,
     limit: Value,
     path: Vec<String>,
-    safe_integer: bool,
+    origin: &'static str,
 ) -> ReferenceIssue {
     let comparison = if maximum { "<=" } else { ">=" };
     let direction = if maximum { "Too big" } else { "Too small" };
-    let origin = if safe_integer { "int" } else { "number" };
-    let message = format!("{direction}: expected {origin} to be {comparison}{}", limit);
+    let safe_integer = origin == "int";
+    let message = if origin == "array" {
+        format!("{direction}: expected array to have {comparison}{limit} items")
+    } else {
+        format!("{direction}: expected {origin} to be {comparison}{limit}")
+    };
     match (maximum, safe_integer) {
         (true, true) => ReferenceIssue::SafeMaximum(SafeMaximumIssue {
             code: "too_big",
@@ -226,7 +242,19 @@ fn range_issue(
     }
 }
 
-fn property_type<'a>(schema: &'a Map<String, Value>, property: &str) -> Option<&'a str> {
+fn property_type<'a>(
+    mut schema: &'a Map<String, Value>,
+    path: &[String],
+    property: &str,
+) -> Option<&'a str> {
+    for key in path {
+        schema = if schema.get("type")?.as_str()? == "array" {
+            schema.get("items")?
+        } else {
+            schema.get("properties")?.get(key)?
+        }
+        .as_object()?;
+    }
     let kind = schema
         .get("properties")?
         .get(property)?
@@ -316,6 +344,61 @@ fn field_order(tool: &str) -> &'static [&'static str] {
             "calendar",
             "isLeapMonth",
             "language",
+        ],
+        "qimen_chart" => &["datetime", "yearStem", "dayMasterStem"],
+        "daliuren_chart" => &[
+            "datetime",
+            "zhanShi",
+            "numberSum",
+            "guiRenRule",
+            "birthYearGz",
+            "gender",
+            "virtualAge",
+        ],
+        "jinkoujue_chart" => &["datetime", "difen", "number", "guiRenRule"],
+        "meihua_divine" => &[
+            "mode",
+            "datetime",
+            "num1",
+            "num2",
+            "num3",
+            "hourBranch",
+            "includeHour",
+        ],
+        "heluo_chart" => &["datetime", "gender", "targetYear", "yuan"],
+        "liuyao_chart" => &["datetime", "mode", "lines", "num1", "num2", "num3"],
+        "astro_natal" => &["datetime", "tzOffsetHours", "lat", "lon", "orb"],
+        "astro_transits" => &[
+            "birthDatetime",
+            "tzOffsetHours",
+            "year",
+            "startDate",
+            "endDate",
+            "transitPlanets",
+            "maxOrb",
+            "includeEclipses",
+        ],
+        "astro_firdaria_profection" => &[
+            "birthDatetime",
+            "tzOffsetHours",
+            "isDayBirth",
+            "lat",
+            "lon",
+            "targetYear",
+        ],
+        "astro_relocation" => &[
+            "birthDatetime",
+            "tzOffsetHours",
+            "solarReturnYear",
+            "cities",
+            "angleOrb",
+        ],
+        "vedic_dasha" => &[
+            "birthDatetime",
+            "tzOffsetHours",
+            "startYear",
+            "endYear",
+            "includePratyantardasha",
         ],
         _ => &[],
     }

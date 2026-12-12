@@ -1,6 +1,12 @@
 # Third-party notices
 
-This project includes compatibility data derived from the following MIT-licensed projects. Calendar and chart calculations remain delegated to the Rust crates listed in `Cargo.lock`.
+The project uses compatibility data from the MIT-licensed projects below and numerical data for its Rust ephemeris.
+
+## Astronomical data and methods
+
+- The selected VSOP87D terms in `src/domain/shared/ephemeris/vsop.rs` are from P. Bretagnon and G. Francou, *Planetary theories in rectangular and spherical variables. VSOP87 solutions*, Astronomy & Astrophysics 202 (1988), 309–315. The [archived numerical series](https://github.com/ctdk/vsop87) provide longitude, latitude and radius in the ecliptic of date. The file header records the truncation rule.
+- The lunar latitude series follows Jean Meeus, *Astronomical Algorithms*, second edition, table 47.B. Pluto uses the periodic approximation in [Paul Schlyter, Computing planetary positions, section 14](https://stjarnhimlen.se/comp/ppcomp.html#14).
+- Reference positions used by tests were computed from the [JPL DE440s planetary ephemeris](https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/), Park et al. (2021). The Worker ships no JPL kernel.
 
 ## taibu-core 3.4.0
 

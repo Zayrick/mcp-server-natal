@@ -1,51 +1,7 @@
 use super::model::*;
+use crate::domain::shared::markdown::{join, table};
 
 const PILLAR_LABELS: [&str; 4] = ["年柱", "月柱", "日柱", "时柱"];
-
-fn md_value(value: impl ToString) -> String {
-    let value = value.to_string();
-    let value = if value.is_empty() { "-" } else { &value };
-    value
-        .replace("\r\n", "<br>")
-        .replace('\n', "<br>")
-        .replace('|', "\\|")
-}
-
-fn table(headers: &[&str], rows: Vec<Vec<String>>) -> String {
-    let mut output = vec![
-        format!(
-            "| {} |",
-            headers.iter().map(md_value).collect::<Vec<_>>().join(" | ")
-        ),
-        format!(
-            "| {} |",
-            headers
-                .iter()
-                .map(|_| "---")
-                .collect::<Vec<_>>()
-                .join(" | ")
-        ),
-    ];
-    output.extend(rows.into_iter().map(|row| {
-        format!(
-            "| {} |",
-            row.into_iter()
-                .map(md_value)
-                .collect::<Vec<_>>()
-                .join(" | ")
-        )
-    }));
-    output.join("\n")
-}
-
-fn join(sections: Vec<Option<String>>) -> String {
-    sections
-        .into_iter()
-        .flatten()
-        .filter(|s| !s.is_empty())
-        .collect::<Vec<_>>()
-        .join("\n\n")
-}
 
 fn hidden_text(stems: &[HiddenStem]) -> String {
     let text = stems

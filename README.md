@@ -1,6 +1,6 @@
 # rs-mcp-lunar
 
-BaZi and Zi Wei Dou Shu MCP server for Cloudflare Workers, written in Rust and compiled to WebAssembly. It exposes a stateless Streamable HTTP endpoint at `/lunar` and returns Markdown-only tool results.
+This Rust MCP server provides 21 calendar, chart and ephemeris tools across nine domains. It runs as a WebAssembly Cloudflare Worker with a stateless Streamable HTTP endpoint at `/lunar`. Tools return Markdown tables of calculations and their assumptions.
 
 ## Tools
 
@@ -8,8 +8,31 @@ BaZi and Zi Wei Dou Shu MCP server for Cloudflare Workers, written in Rust and c
 | --- | --- |
 | BaZi | `bazi_chart`, `bazi_structure`, `bazi_timeline`, `bazi_period_detail`, `bazi_shensha` |
 | Zi Wei Dou Shu | `ziwei_chart`, `ziwei_palace_detail`, `ziwei_horoscope_overview`, `ziwei_scope_detail`, `ziwei_topic_context` |
+| Qi Men Dun Jia | `qimen_chart` |
+| Da Liu Ren and Jin Kou Jue | `daliuren_chart`, `jinkoujue_chart` |
+| Mei Hua Yi Shu | `meihua_divine` |
+| He Luo Li Shu | `heluo_chart` |
+| Liu Yao | `liuyao_chart` |
+| Western astrology | `astro_natal`, `astro_transits`, `astro_firdaria_profection`, `astro_relocation` |
+| Vedic astrology | `vedic_dasha` |
 
-Calendar calculations use `tyme4rs` and `iztro`; public input schemas are validated by `jsonschema`.
+Use `tools/list` for input schemas. The first ten entries retain their original order and contracts. The new tools use local civil time in `YYYY-MM-DD HH:MM` format. The four Western tools and `vedic_dasha` accept a fixed `tzOffsetHours` (default +8). Supply both latitude and east-positive longitude to calculate angles and whole-sign houses.
+
+For example, this MCP request scans a calendar year with the default outer planets, mean north node and eclipse search.
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tools/call",
+  "params": {
+    "name": "astro_transits",
+    "arguments": { "birthDatetime": "2003-01-06 01:30", "year": 2031 }
+  }
+}
+```
+
+`tyme4rs` and `iztro` supply calendar calculations. The Rust ephemeris uses compiled numerical series. Input validation uses `jsonschema`. See [input limits and accuracy notes](docs/COMPATIBILITY.md) for the conventions used by each tool.
 
 ## Local development
 
@@ -26,7 +49,7 @@ The local MCP URL is `http://127.0.0.1:8787/lunar`. `npm run dev` builds `build/
 
 ## Deployment
 
-Pushes to `main` run `.github/workflows/deploy.yml`. GitHub Actions compiles the complete Worker bundle first, then Wrangler uploads that prebuilt bundle without invoking any Cloudflare-side custom build.
+Pushes to `Cloudflare-Worker` run `.github/workflows/deploy.yml`. GitHub Actions compiles the complete Worker bundle first, then Wrangler uploads that prebuilt bundle without invoking any Cloudflare-side custom build.
 
 Configure these GitHub Actions secrets in the `production` environment:
 

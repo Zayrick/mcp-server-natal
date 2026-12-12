@@ -376,6 +376,17 @@ mod tests {
                 "ziwei_horoscope_overview",
                 "ziwei_scope_detail",
                 "ziwei_topic_context",
+                "qimen_chart",
+                "daliuren_chart",
+                "jinkoujue_chart",
+                "meihua_divine",
+                "heluo_chart",
+                "liuyao_chart",
+                "astro_natal",
+                "astro_transits",
+                "astro_firdaria_profection",
+                "astro_relocation",
+                "vedic_dasha",
             ]
         );
         assert!(tools.iter().all(|tool| tool["inputSchema"].is_object()));
