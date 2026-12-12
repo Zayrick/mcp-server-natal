@@ -170,9 +170,32 @@ fn bazhuan() {
     transmissions("2026-12-11", "丑", "八专课", "未 → 申 → 申");
 }
 #[test]
-fn fuyin() {
+fn fuyin_self_punishment_switches_to_the_other_lesson() {
     transmissions("2026-12-01", "寅", "伏吟课", "酉 → 未 → 丑");
-    transmissions("2026-12-07", "寅", "伏吟课", "辰 → 辰 → 戌");
+    transmissions("2026-12-04", "寅", "伏吟课", "亥 → 子 → 卯");
+
+    // All six 乙 days start at 辰 by direct control, despite being yin.
+    for (date, hour, expected) in [
+        ("2026-12-07", "寅", "辰 → 卯 → 子"), // 乙卯
+        ("2026-12-17", "寅", "辰 → 丑 → 戌"), // 乙丑
+        ("2026-12-27", "丑", "辰 → 亥 → 巳"), // 乙亥
+        ("2027-01-06", "丑", "辰 → 酉 → 卯"), // 乙酉
+        ("2027-01-16", "丑", "辰 → 未 → 丑"), // 乙未
+        ("2027-01-26", "子", "辰 → 巳 → 申"), // 乙巳
+    ] {
+        transmissions(date, hour, "伏吟课", expected);
+    }
+}
+
+#[test]
+fn fuyin_mutual_punishment_ends_opposite_the_middle() {
+    for (date, hour) in [
+        ("2026-12-19", "寅"), // 丁卯
+        ("2026-12-31", "丑"), // 己卯
+        ("2027-01-12", "丑"), // 辛卯
+    ] {
+        transmissions(date, hour, "伏吟课", "卯 → 子 → 午");
+    }
 }
 #[test]
 fn fanyin() {
@@ -265,6 +288,65 @@ fn heluo_natal_decades_year_and_twelve_months() {
         json!({"datetime":"2017-05-01 10:30","gender":"女"}),
     );
     assert!(body.contains("先天 地山谦，元堂六五"));
+}
+
+#[test]
+fn heluo_auto_yuan_changes_at_lichun_but_ages_use_the_civil_year() {
+    for (datetime, pillar, yuan) in [
+        ("1983-12-31 23:59", "癸亥", "中元"),
+        ("1984-01-15 14:00", "癸亥", "中元"),
+        ("1984-02-04 23:18", "癸亥", "中元"),
+        ("1984-02-04 23:19", "甲子", "下元"),
+    ] {
+        let body = chart(
+            "heluo_chart",
+            json!({"datetime":datetime,"gender":"男","yuan":"auto"}),
+        );
+        contains(&body, &[&format!("四柱 {pillar}"), &format!("，{yuan}。")]);
+    }
+
+    // Heaven number 30 reduces to 5, so the yuan changes the actual chart.
+    let auto = chart(
+        "heluo_chart",
+        json!({"datetime":"1984-01-15 14:00","gender":"男","targetYear":1984}),
+    );
+    contains(
+        &auto,
+        &[
+            "天数 30 → 2坤",
+            "先天 风地观",
+            "| 先天 | 六二 | 1–6 | 1984–1989 |",
+        ],
+    );
+    let manual = chart(
+        "heluo_chart",
+        json!({"datetime":"1984-01-15 14:00","gender":"男","yuan":"下元"}),
+    );
+    contains(&manual, &["天数 30 → 9离", "先天 风火家人"]);
+}
+
+#[test]
+fn liuyao_time_advances_the_lunar_date_with_the_day_pillar_at_zi() {
+    let cast = |datetime: &str| chart("liuyao_chart", json!({"datetime":datetime,"mode":"time"}));
+    let before = cast("2025-01-28 22:59");
+    contains(&before, &["甲辰年十二月廿九", "日辰 丁酉"]);
+    let midnight = cast("2025-01-29 00:00");
+    contains(
+        &midnight,
+        &["乙巳年正月初一", "日辰 戊戌", "本卦 地天泰", "变卦 地泽临"],
+    );
+    assert_eq!(cast("2025-01-28 23:00"), midnight);
+    assert_eq!(cast("2025-01-28 23:59"), midnight);
+    assert_eq!(cast("2026-12-12 23:30"), cast("2026-12-13 00:00"));
+    // The casting date advances at 23:00, but 立春 occurs later that hour.
+    assert!(cast("1984-02-04 23:18").contains("月建 丑"));
+    assert!(cast("1984-02-04 23:19").contains("月建 寅"));
+    let meihua = chart(
+        "meihua_divine",
+        json!({"datetime":"2025-01-28 23:30","mode":"time"}),
+    );
+    contains(&meihua, &["甲辰年十二月廿九", "水山蹇"]);
+    cast("9998-12-31 23:59");
 }
 
 #[test]

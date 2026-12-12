@@ -128,15 +128,20 @@ impl<'a> Lessons<'a> {
         let direct = self.direct();
         if p.shift == 0 {
             let first = direct.map_or(if yang { gan } else { zhi }, |(_, u)| u);
+            // 自刑 switches to the other upper spirit. On 乙 days direct
+            // control selects 干上 even though the day stem is yin.
             let second = if PUNISH[first] == first {
-                if yang { zhi } else { gan }
+                if first == gan { zhi } else { gan }
             } else {
                 PUNISH[first]
             };
-            let last = if PUNISH[second] == second {
+            // 六壬大全 · 伏吟课 uses the opposite of the middle spirit
+            // for both a second self-punishment and the 卯 → 子 → 卯 loop.
+            let next = PUNISH[second];
+            let last = if next == second || next == first {
                 (second + 6) % 12
             } else {
-                PUNISH[second]
+                next
             };
             return ("伏吟课", [first, second, last]);
         }

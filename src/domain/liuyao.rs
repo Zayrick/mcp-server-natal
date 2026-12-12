@@ -4,6 +4,7 @@ use super::shared::{
     hexagram::*,
     markdown::{report, table},
 };
+use tyme4rs::tyme::{Tyme, solar::SolarTime};
 
 const GENERATIONS: [&str; 8] = [
     "本宫", "一世", "二世", "三世", "四世", "五世", "游魂", "归魂",
@@ -64,11 +65,9 @@ fn interaction(origin: usize, target: usize) -> String {
     )
 }
 
-fn read_cast(
-    args: &Args,
-    time: &tyme4rs::tyme::solar::SolarTime,
-) -> Result<(usize, usize, String), String> {
-    if matches!(args.required("mode")?, "coins" | "lines") {
+fn read_cast(args: &Args, time: &SolarTime) -> Result<(usize, usize, String), String> {
+    let mode = args.required("mode")?;
+    if matches!(mode, "coins" | "lines") {
         args.reject(&["num1", "num2", "num3"])?;
         let lines = args
             .get("lines")
@@ -89,7 +88,14 @@ fn read_cast(
         Ok((bits, changes, "按初爻至上爻装卦".into()))
     } else {
         args.reject(&["lines"])?;
-        let cast = cast(args, Some(time))?;
+        // Both 23:xx and 00:xx are 子. Shift only the lunar casting date
+        // to match the day pillar, leaving the actual solar term unchanged.
+        let cast_time = if mode == "time" && time.get_hour() == 23 {
+            time.next(3600)
+        } else {
+            *time
+        };
+        let cast = cast(args, Some(&cast_time))?;
         Ok((cast.hex, 1 << cast.moving, cast.evidence))
     }
 }
@@ -185,7 +191,7 @@ pub fn chart(args: &Args) -> Result<String, String> {
                 rows,
             )),
         ],
-        "六亲以本卦宫五行为准，伏神取本宫首卦，月日关系只列客观生克冲合。",
+        "时间起卦的农历日期与日辰均在 23:00 换日，月建按实际交节时刻。六亲以本卦宫五行为准，伏神取本宫首卦。",
     ))
 }
 

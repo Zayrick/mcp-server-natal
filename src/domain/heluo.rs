@@ -94,12 +94,17 @@ fn annual(hex: usize, line: usize, elapsed: usize, year: usize) -> String {
 pub fn chart(args: &Args) -> Result<String, String> {
     let time = datetime::civil(args)?;
     let year = time.get_year() as usize;
+    let term = time.get_term();
     let cycles = pillars(&time);
     let male = matches!(args.required("gender")?, "男" | "male");
     let normal = cycles[0].is_multiple_of(2) == male;
     let yuan = match args.text("yuan").unwrap_or("auto") {
-        "auto" => ["上元", "中元", "下元"]
-            [((time.get_year() - 1864).div_euclid(60)).rem_euclid(3) as usize],
+        "auto" => {
+            // tyme4rs numbers terms from 冬至 (0) in the term year that
+            // contains the following 立春 (3). Age ranges stay civil.
+            let pillar_year = term.get_year() - isize::from(term.get_index() < 3);
+            ["上元", "中元", "下元"][(pillar_year - 1864).div_euclid(60).rem_euclid(3) as usize]
+        }
         v => v,
     };
     let five = match yuan {
@@ -135,12 +140,7 @@ pub fn chart(args: &Args) -> Result<String, String> {
         (e_num, h_num)
     };
     let first = luoshu[top] << 3 | luoshu[bottom];
-    let anchor = yuan_tang(
-        first,
-        cycles[3] % 12,
-        male,
-        time.get_term().get_index() < 12,
-    );
+    let anchor = yuan_tang(first, cycles[3] % 12, male, term.get_index() < 12);
     let flipped = first ^ (1 << anchor);
     let later = (flipped & 7) << 3 | (flipped >> 3);
     let target = args.integer("targetYear");
@@ -188,7 +188,7 @@ pub fn chart(args: &Args) -> Result<String, String> {
             Some(table(&["阶段", "大运爻", "虚岁", "公历年"], rows)),
             detail,
         ],
-        "出生公历年起虚岁一岁，阳爻九年、阴爻六年。流月按值年爻顺推奇月，偶月再翻应爻。",
+        "自动定三元以立春换年。出生公历年起虚岁一岁，阳爻九年、阴爻六年。流月按值年爻顺推奇月，偶月再翻应爻。",
     ))
 }
 

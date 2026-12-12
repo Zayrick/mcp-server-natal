@@ -3,7 +3,7 @@ name = "rs-mcp-lunar"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.89"
-description = "BaZi and Zi Wei Dou Shu MCP server"
+description = "Rust and WebAssembly MCP server for Chinese calendars, divination charts, and Western and Vedic astrology"
 
 [lib]
 crate-type = ["cdylib", "rlib"]
