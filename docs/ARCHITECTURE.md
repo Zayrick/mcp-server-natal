@@ -27,7 +27,7 @@ domain dispatcher
 ## Responsibilities
 
 - `src/lib.rs` exports the Worker fetch entry point.
-- `src/transport/cloudflare.rs` implements the exact `/lunar` route, bounded request bodies, Origin validation, CORS, and Streamable HTTP responses.
+- `src/transport/cloudflare.rs` implements the exact `/natal` route, bounded request bodies, Origin validation, CORS, and Streamable HTTP responses.
 - `src/mcp/protocol.rs` owns stateless MCP/JSON-RPC dispatch and tool execution results.
 - `src/contract.rs` owns server identity, route, tool order, descriptions and schema selection. `src/contract/multi.rs` builds the nine appended Draft 7 schemas.
 - `src/validation.rs` validates public arguments and preserves field order in errors, including paths into arrays of objects. Each domain checks dependent fields before computation.

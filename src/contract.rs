@@ -2,9 +2,9 @@ use serde_json::{Map, Value, json};
 
 pub type JsonObject = Map<String, Value>;
 
-pub const SERVER_NAME: &str = "Lunar Calendar MCP";
+pub const SERVER_NAME: &str = "Natal Chart MCP";
 pub const SERVER_VERSION: &str = "1.0.0";
-pub const MCP_PATH: &str = "/lunar";
+pub const MCP_PATH: &str = "/natal";
 
 #[derive(Clone, Copy)]
 enum SchemaKind {
@@ -181,7 +181,7 @@ pub fn server_info_text() -> String {
         .join("\n");
 
     format!(
-        "Lunar Calendar MCP Server\n\n{titles}。\n\nMCP endpoint: {MCP_PATH}\n\n| Tool | Title |\n| --- | --- |\n{rows}"
+        "Natal Chart MCP Server\n\n{titles}。\n\nMCP endpoint: {MCP_PATH}\n\n| Tool | Title |\n| --- | --- |\n{rows}"
     )
 }
 
@@ -449,6 +449,6 @@ mod tests {
             assert!(info.contains(spec.name));
             assert!(info.contains(spec.title));
         }
-        assert!(info.contains("MCP endpoint: /lunar"));
+        assert!(info.contains("MCP endpoint: /natal"));
     }
 }

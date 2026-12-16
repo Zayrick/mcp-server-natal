@@ -1,6 +1,6 @@
 //! Public regression vectors. Exercise the same validation and rendering
 //! path used by the Worker, including failed calls.
-use rs_mcp_lunar::mcp::protocol;
+use mcp_server_natal::mcp::protocol;
 use serde_json::{Value, json};
 
 const BIRTH: &str = "2003-01-06 01:30";

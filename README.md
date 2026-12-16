@@ -1,6 +1,6 @@
-# rs-mcp-lunar
+# mcp-server-natal
 
-This Rust MCP server provides 19 calendar, chart and ephemeris tools across six domains. Every tool works from birth data: natal charts and the periods, progressions and transits projected from them. It runs as a WebAssembly Cloudflare Worker with a stateless Streamable HTTP endpoint at `/lunar`. Tools return Markdown tables of calculations and their assumptions.
+This Rust MCP server provides 19 calendar, chart and ephemeris tools across six domains. Every tool works from birth data: natal charts and the periods, progressions and transits projected from them. It runs as a WebAssembly Cloudflare Worker with a stateless Streamable HTTP endpoint at `/natal`. Tools return Markdown tables of calculations and their assumptions.
 
 ## Tools
 
@@ -42,7 +42,7 @@ npm ci
 npm run dev
 ```
 
-The local MCP URL is `http://127.0.0.1:8787/lunar`. `npm run dev` builds `build/index.js` and `build/index_bg.wasm` before starting Wrangler.
+The local MCP URL is `http://127.0.0.1:8787/natal`. `npm run dev` builds `build/index.js` and `build/index_bg.wasm` before starting Wrangler.
 
 ## Deployment
 

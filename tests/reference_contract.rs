@@ -1,4 +1,4 @@
-use rs_mcp_lunar::{contract::server_info_text, mcp::protocol};
+use mcp_server_natal::{contract::server_info_text, mcp::protocol};
 use serde_json::{Value, json};
 
 const TOOL_NAMES: [&str; 19] = [
@@ -64,8 +64,8 @@ fn markdown(result: &Value) -> &str {
 #[test]
 fn server_info_matches_reference_fallback() {
     let body = server_info_text();
-    assert!(body.contains("Lunar Calendar MCP Server"));
-    assert!(body.contains("MCP endpoint: /lunar"));
+    assert!(body.contains("Natal Chart MCP Server"));
+    assert!(body.contains("MCP endpoint: /natal"));
     for name in TOOL_NAMES {
         assert!(body.contains(&format!("| {name} |")));
     }

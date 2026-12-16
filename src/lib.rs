@@ -1,4 +1,4 @@
-//! Lunar-calendar MCP server.
+//! Birth-chart MCP server.
 //!
 //! The crate keeps transport, MCP metadata, and domain engines separate so
 //! calendar engines can be upgraded without changing the public tool contract.

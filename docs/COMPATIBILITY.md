@@ -1,9 +1,9 @@
 # Contract notes
 
-The Cloudflare Worker preserves the established public tool contract:
+The Cloudflare Worker exposes this public contract. The project was renamed from `rs-mcp-lunar`; the endpoint was `/lunar` and the server identity `Lunar Calendar MCP` before the rename, so existing clients must update their URL.
 
-- Exact MCP endpoint `/lunar`.
-- Server identity `Lunar Calendar MCP` version `1.0.0`.
+- Exact MCP endpoint `/natal`.
+- Server identity `Natal Chart MCP` version `1.0.0`.
 - The original ten BaZi and Zi Wei tools retain their metadata, schemas and error text. Their Markdown is unchanged except for the corrections listed below, which affect `bazi_structure`, `bazi_timeline`, `bazi_period_detail`, `ziwei_scope_detail` and `ziwei_topic_context`. Among the other earlier tools, `astro_natal` gained two optional inputs, more output sections and new description text. `heluo_chart` and `vedic_dasha` changed description text only. All astronomical outputs moved slightly with the precision changes noted below. Nine further entries follow them in the [registry order](../README.md#tools). All 19 tools omit `outputSchema` and `structuredContent` and declare `execution.taskSupport` as `forbidden`.
 - Successful calls omit `isError`; invalid inputs and domain failures return text tool errors.
 - Other paths return the plain-text server information page.

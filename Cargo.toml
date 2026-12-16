@@ -1,9 +1,9 @@
 [package]
-name = "rs-mcp-lunar"
+name = "mcp-server-natal"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.89"
-description = "Rust and WebAssembly MCP server for Chinese calendars, divination charts, and Western and Vedic astrology"
+description = "Rust and WebAssembly MCP server for birth charts: BaZi, Zi Wei Dou Shu, He Luo, Eight Mansions, and Western and Vedic astrology"
 
 [lib]
 crate-type = ["cdylib", "rlib"]

@@ -54,7 +54,7 @@ build/
 npm run dev
 ```
 
-默认 MCP URL 是 `http://127.0.0.1:8787/lunar`。`npm run dev` 会先重新构建，避免运行过期产物。
+默认 MCP URL 是 `http://127.0.0.1:8787/natal`。`npm run dev` 会先重新构建，避免运行过期产物。
 
 ## 手动预检与部署
 
@@ -68,18 +68,18 @@ npm run deploy
 
 `deploy` 和 `deploy:dry-run` 都不会自行编译。如果 `build/index.js` 不存在，Wrangler 会直接失败，这能保证编译边界清晰，不会静默切回 Cloudflare 内构建。
 
-正式部署后 Wrangler 会打印 Worker 地址，MCP URL 为该地址加精确路径 `/lunar`。
+正式部署后 Wrangler 会打印 Worker 地址，MCP URL 为该地址加精确路径 `/natal`。
 
 ## 验证 MCP
 
 ```sh
-curl -N http://127.0.0.1:8787/lunar \
+curl -N http://127.0.0.1:8787/natal \
   -H 'Content-Type: application/json' \
   -H 'Accept: application/json, text/event-stream' \
   --data '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"curl","version":"1"}}}'
 ```
 
-路径必须是 `/lunar`；`/lunar/` 是信息页。Streamable HTTP 客户端应在 `Accept` 中同时包含 `application/json` 和 `text/event-stream`。
+路径必须是 `/natal`；`/natal/` 是信息页。Streamable HTTP 客户端应在 `Accept` 中同时包含 `application/json` 和 `text/event-stream`。
 
 ## 浏览器 Origin
 
@@ -108,7 +108,7 @@ curl -N http://127.0.0.1:8787/lunar \
 }
 ```
 
-最终 MCP URL 为 `https://mcp.example.com/lunar`。
+最终 MCP URL 为 `https://mcp.example.com/natal`。
 
 ## 上线前检查
 
