@@ -19,16 +19,11 @@ Localized Zi Wei palace lookup uses typed palace identity instead of searching t
 
 ## Additional tools
 
-Each new tool returns one Markdown text item ending in `边界:`. The calendar-only tools support years 0002–9998. Tools using solar longitude for the month general or an astronomical chart accept years 1900–2100. An explicit target year must be in 1900–2100. Inputs use 24-hour local civil time with minute precision.
+Each new tool returns one Markdown text item ending in `边界:`. The calendar-only tools support years 0002–9998. Tools using an astronomical chart accept years 1900–2100. An explicit target year must be in 1900–2100. Inputs use 24-hour local civil time with minute precision.
 
 | Tool | Input conventions |
 | --- | --- |
-| `qimen_chart` | `datetime` determines the term and the five-day group. Optional `yearStem` and `dayMasterStem` add lookup rows. |
-| `daliuren_chart` | Omit both hour overrides for clock time, or supply one of `zhanShi` and `numberSum`. `birthYearGz` must be a valid sexagenary pair. Supply `gender` and `virtualAge` together for 行年. |
-| `jinkoujue_chart` | Supply one of `difen` and `number`. The casting time remains the clock hour. Both plate tools determine the month general at UTC+8. Numbers cycle from 1 for 子 to 12 for 亥. |
-| `meihua_divine` | `time` uses the lunar year's branch and the unsigned lunar month. `number` requires `num1` and `num2`. `num3` directly selects the moving line. Otherwise `includeHour` adds the supplied `hourBranch` or the hour from `datetime` when available. |
 | `heluo_chart` | Automatic 三元 uses the year pillar at the instant of 立春, with the 180-year cycle anchored at 立春 in 1864. Age one starts in the civil birth year. Each yang line lasts nine years and each yin line lasts six. `targetYear` must fall in the two six-line sequences. |
-| `liuyao_chart` | `coins` and `lines` accept six values from bottom to top. 6 and 9 change. `time` advances the lunar casting date with the day pillar at 23:00. The month pillar uses the actual input instant. Standalone Mei Hua retains the civil lunar date until midnight. All modes require `datetime`. |
 | `astro_natal` | Coordinates are optional as a pair. Latitude is within ±66.5°, longitude within ±180° east-positive. The major aspect tolerance defaults to 6°. |
 | `astro_transits` | Supply `year` or an inclusive `startDate` and `endDate` interval of at most five years. Use English body identifiers from the schema. Dense scans list the first 144 events with a count and a truncation notice. Eclipse candidates and slow-planet 1° entries and exits have separate tables. |
 | `astro_firdaria_profection` | Explicit `isDayBirth` takes precedence over solar altitude. Without coordinates, the daylight approximation is 06:00 inclusive to 18:00 exclusive. The house for a target year uses age at that year's birthday. |
@@ -39,8 +34,6 @@ Western and Vedic tools use a fixed offset of −12 to +14 hours, default +8. In
 
 ## Regression conventions
 
-- Da Liu Ren follows [六壬大全 · 伏吟课](https://www.shidianguji.com/zh/book/SK1599/chapter/1k1lqkrn9qkne). A self-punishing first transmission switches from 干上 to 支上 or vice versa. If the next punishment repeats either transmission, the final transmission is opposite the middle one. This yields 辰 → 卯 → 子 for 乙卯 and 卯 → 子 → 午 for 丁卯, 己卯 and 辛卯.
-- At 23:00 the day pillar advances. The two example times 2017-02-03 23:35 and 2026-12-12 23:30 produce 庚子 and 戊子 hours. Tests also exercise all six actual 甲 hours, including a center-palace placement.
 - Zodiac labels show completed arcminutes. The numeric longitude column retains five decimal places. For the 2003-01-06 01:30 UTC+8 sample, Saturn is at 84.08591° (Gemini 24°05′). Its displayed offset from 23°47′ is 18′. The unrounded difference is 0.30258°, slightly beyond the supplied 0.30° tolerance. The independent DE440s check gives approximately 84.08594°.
 - For that birth instant the supplied transit months mix exact crossings with nearby positions. The following dates use UTC+8. Tests distinguish the crossing, the stationary approach and the 1° threshold. A threshold crossing alone never counts as an exact aspect.
 

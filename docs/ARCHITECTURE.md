@@ -17,7 +17,7 @@ contract + JSON Schema validation
           ▼
 domain dispatcher
           ├── bazi, ziwei
-          ├── qimen, daliuren, meihua, heluo, liuyao
+          ├── heluo
           └── astro, vedic
           │
           ▼
@@ -29,7 +29,7 @@ domain dispatcher
 - `src/lib.rs` exports the Worker fetch entry point.
 - `src/transport/cloudflare.rs` implements the exact `/lunar` route, bounded request bodies, Origin validation, CORS, and Streamable HTTP responses.
 - `src/mcp/protocol.rs` owns stateless MCP/JSON-RPC dispatch and tool execution results.
-- `src/contract.rs` owns server identity, route, tool order, descriptions and schema selection. `src/contract/multi.rs` builds the eleven appended Draft 7 schemas.
+- `src/contract.rs` owns server identity, route, tool order, descriptions and schema selection. `src/contract/multi.rs` builds the six appended Draft 7 schemas.
 - `src/validation.rs` validates public arguments and preserves field order in errors, including paths into arrays of objects. Each domain checks dependent fields before computation.
 - `src/domain` owns calendar adaptation and Markdown rendering.
 
@@ -38,9 +38,7 @@ The Worker fetch adapter is the sole transport and deployment target.
 ## Calculation layers
 
 - `domain/shared/datetime.rs` validates the civil fields and parent month before constructing a `SolarTime`. It keeps local time, UTC Julian days and the fixed offset separate. `ganzhi.rs` uses zero-based cycle indices and the repository's 23:00 day turnover.
-- `domain/qimen.rs` advances the earth plate through nine palaces and rotates stars and doors on the eight-palace ring. The hour's hidden instrument resolves 甲 before a palace lookup. The center travels with 坤.
-- `domain/daliuren` places the month general by apparent solar longitude. Da Liu Ren and Jin Kou Jue share the plate, day/night noble and generals. The four lessons and nine transmission rules are isolated in `lessons.rs`.
-- `domain/shared/hexagram.rs` stores the bottom line in bit zero. Mei Hua, He Luo and Liu Yao use the same 64 names. Eight cumulative line masks reconstruct each pure palace for Liu Yao. He Luo uses the birth chart and successive line changes to derive year and month charts.
+- `domain/shared/hexagram.rs` stores the bottom line in bit zero and holds the 64 hexagram names. He Luo uses the birth chart and successive line changes to derive year and month charts.
 - `domain/shared/ephemeris.rs` converts UT to TT for orbit evaluation and keeps sidereal rotation on UT. It combines the existing Rust solar, lunar and ΔT series with truncated lunar latitude and planetary series. An epoch shares the Earth vector and nutation across bodies. The observer coordinates enter only the local angle, horizon and house calculations.
 - `domain/astro/transits.rs` samples each requested planet daily with a guard day at each edge. It splits trajectories at stationary points, unwraps angular differences and refines crossings within monotone arcs. A separate Newton solver finds syzygies and solar returns. Eclipse candidates use absolute lunar latitude limits of 1.55° at new moon and 1.05° at full moon.
 - `domain/vedic.rs` derives the first period start from the fraction already elapsed in the birth mansion. Each subdivision uses its full parent period before filtering for overlap. Both date-based period systems use 365.2425 days per year.

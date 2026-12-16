@@ -1,6 +1,6 @@
 # rs-mcp-lunar
 
-This Rust MCP server provides 21 calendar, chart and ephemeris tools across nine domains. It runs as a WebAssembly Cloudflare Worker with a stateless Streamable HTTP endpoint at `/lunar`. Tools return Markdown tables of calculations and their assumptions.
+This Rust MCP server provides 16 calendar, chart and ephemeris tools across five domains. It runs as a WebAssembly Cloudflare Worker with a stateless Streamable HTTP endpoint at `/lunar`. Tools return Markdown tables of calculations and their assumptions.
 
 ## Tools
 
@@ -8,11 +8,7 @@ This Rust MCP server provides 21 calendar, chart and ephemeris tools across nine
 | --- | --- |
 | BaZi | `bazi_chart`, `bazi_structure`, `bazi_timeline`, `bazi_period_detail`, `bazi_shensha` |
 | Zi Wei Dou Shu | `ziwei_chart`, `ziwei_palace_detail`, `ziwei_horoscope_overview`, `ziwei_scope_detail`, `ziwei_topic_context` |
-| Qi Men Dun Jia | `qimen_chart` |
-| Da Liu Ren and Jin Kou Jue | `daliuren_chart`, `jinkoujue_chart` |
-| Mei Hua Yi Shu | `meihua_divine` |
 | He Luo Li Shu | `heluo_chart` |
-| Liu Yao | `liuyao_chart` |
 | Western astrology | `astro_natal`, `astro_transits`, `astro_firdaria_profection`, `astro_relocation` |
 | Vedic astrology | `vedic_dasha` |
 

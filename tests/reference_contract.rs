@@ -1,7 +1,7 @@
 use rs_mcp_lunar::{contract::server_info_text, mcp::protocol};
 use serde_json::{Value, json};
 
-const TOOL_NAMES: [&str; 21] = [
+const TOOL_NAMES: [&str; 16] = [
     "bazi_chart",
     "bazi_structure",
     "bazi_timeline",
@@ -12,12 +12,7 @@ const TOOL_NAMES: [&str; 21] = [
     "ziwei_horoscope_overview",
     "ziwei_scope_detail",
     "ziwei_topic_context",
-    "qimen_chart",
-    "daliuren_chart",
-    "jinkoujue_chart",
-    "meihua_divine",
     "heluo_chart",
-    "liuyao_chart",
     "astro_natal",
     "astro_transits",
     "astro_firdaria_profection",
@@ -297,40 +292,10 @@ fn appended_tools_publish_schemas_and_bounded_markdown() {
     let listing = request("tools/list", json!({}));
     let cases = [
         (
-            "qimen_chart",
-            "奇门遁甲排盘",
-            json!({"datetime":"2003-01-06 01:30"}),
-            "datetime yearStem dayMasterStem",
-        ),
-        (
-            "daliuren_chart",
-            "大六壬排盘",
-            json!({"datetime":"2003-01-06 01:30"}),
-            "datetime zhanShi numberSum guiRenRule birthYearGz gender virtualAge",
-        ),
-        (
-            "jinkoujue_chart",
-            "金口诀排盘",
-            json!({"datetime":"2003-01-06 01:30","number":3}),
-            "datetime difen number guiRenRule",
-        ),
-        (
-            "meihua_divine",
-            "梅花易数起卦",
-            json!({"datetime":"2003-01-06 01:30","mode":"time"}),
-            "mode datetime num1 num2 num3 hourBranch includeHour",
-        ),
-        (
             "heluo_chart",
             "河洛理数排盘",
             json!({"datetime":"2003-01-06 01:30","gender":"男"}),
             "datetime gender targetYear yuan",
-        ),
-        (
-            "liuyao_chart",
-            "六爻纳甲装卦",
-            json!({"datetime":"2003-01-06 01:30","mode":"time"}),
-            "datetime mode lines num1 num2 num3",
         ),
         (
             "astro_natal",

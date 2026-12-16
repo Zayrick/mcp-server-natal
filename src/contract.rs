@@ -18,12 +18,7 @@ enum SchemaKind {
     ZiweiOverview,
     ZiweiScope,
     ZiweiTopic,
-    Qimen,
-    Daliuren,
-    Jinkoujue,
-    Meihua,
     Heluo,
-    Liuyao,
     Natal,
     Transits,
     Firdaria,
@@ -39,7 +34,7 @@ pub struct ToolSpec {
     schema: SchemaKind,
 }
 
-const TOOL_SPECS: [ToolSpec; 21] = [
+const TOOL_SPECS: [ToolSpec; 16] = [
     ToolSpec {
         name: "bazi_chart",
         title: "八字排盘",
@@ -101,40 +96,10 @@ const TOOL_SPECS: [ToolSpec; 21] = [
         schema: SchemaKind::ZiweiTopic,
     },
     ToolSpec {
-        name: "qimen_chart",
-        title: "奇门遁甲排盘",
-        description: "适用场景: 依节气和时柱起拆补转盘奇门。不要据单宫断吉凶。下一步: 核对用神与九宫状态。",
-        schema: SchemaKind::Qimen,
-    },
-    ToolSpec {
-        name: "daliuren_chart",
-        title: "大六壬排盘",
-        description: "适用场景: 按正时、活时或报数查看四课三传。不要以单一神煞断事。下一步: 对照天地盘与年命上神。",
-        schema: SchemaKind::Daliuren,
-    },
-    ToolSpec {
-        name: "jinkoujue_chart",
-        title: "金口诀排盘",
-        description: "适用场景: 按地分或报数列出四位。不要直接推断事情成败。下一步: 核对贵神、将神和四位生克。",
-        schema: SchemaKind::Jinkoujue,
-    },
-    ToolSpec {
-        name: "meihua_divine",
-        title: "梅花易数起卦",
-        description: "适用场景: 按农历时间或报数起卦。不要替代具体问题的判断。下一步: 比较本互变卦的体用。",
-        schema: SchemaKind::Meihua,
-    },
-    ToolSpec {
         name: "heluo_chart",
         title: "河洛理数排盘",
         description: "适用场景: 查看先后天卦、元堂与运爻。不要以卦名断命。下一步: 传入 targetYear 展开流年和流月。",
         schema: SchemaKind::Heluo,
-    },
-    ToolSpec {
-        name: "liuyao_chart",
-        title: "六爻纳甲装卦",
-        description: "适用场景: 按六爻、铜钱结果、时间或数字装卦。不要替用户断事。下一步: 对照世应、动变与月日关系。",
-        schema: SchemaKind::Liuyao,
     },
     ToolSpec {
         name: "astro_natal",
@@ -334,12 +299,7 @@ fn schema(kind: SchemaKind) -> JsonObject {
             &["birthDatetime", "gender", "targetDatetime", "topic"],
             ZiweiCommon::Runtime,
         ),
-        SchemaKind::Qimen => multi::qimen(),
-        SchemaKind::Daliuren => multi::daliuren(),
-        SchemaKind::Jinkoujue => multi::jinkoujue(),
-        SchemaKind::Meihua => multi::meihua(),
         SchemaKind::Heluo => multi::heluo(),
-        SchemaKind::Liuyao => multi::liuyao(),
         SchemaKind::Natal => multi::natal(),
         SchemaKind::Transits => multi::transits(),
         SchemaKind::Firdaria => multi::firdaria(),
@@ -444,12 +404,7 @@ mod tests {
                 "ziwei_horoscope_overview",
                 "ziwei_scope_detail",
                 "ziwei_topic_context",
-                "qimen_chart",
-                "daliuren_chart",
-                "jinkoujue_chart",
-                "meihua_divine",
                 "heluo_chart",
-                "liuyao_chart",
                 "astro_natal",
                 "astro_transits",
                 "astro_firdaria_profection",
@@ -457,7 +412,7 @@ mod tests {
                 "vedic_dasha",
             ]
         );
-        assert_eq!(tools.len(), 21);
+        assert_eq!(tools.len(), 16);
     }
 
     #[test]

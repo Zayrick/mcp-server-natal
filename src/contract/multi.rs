@@ -1,9 +1,6 @@
 //! Draft 7 schemas for the additional chart and ephemeris tools.
 use super::{JsonObject, object, string};
-use crate::domain::shared::{
-    ephemeris::{DEFAULT_TRANSITS, PLANETS},
-    ganzhi::{BRANCHES, STEMS},
-};
+use crate::domain::shared::ephemeris::{DEFAULT_TRANSITS, PLANETS};
 use serde_json::{Value, json};
 
 fn schema(properties: Value, required: &[&str]) -> JsonObject {
@@ -23,22 +20,8 @@ fn datetime() -> Value {
 fn year() -> Value {
     json!({"type":"integer","minimum":1900,"maximum":2100})
 }
-fn count() -> Value {
-    json!({"type":"integer","minimum":1,"maximum":1000000})
-}
-fn numbered_branch(description: &str) -> Value {
-    let mut value = count();
-    value["description"] = json!(description);
-    value
-}
 fn gender() -> Value {
     json!({"type":"string","enum":["男","女","male","female"]})
-}
-fn branch() -> Value {
-    json!({"type":"string","enum":BRANCHES})
-}
-fn rule() -> Value {
-    json!({"type":"string","enum":["day_night","day","night"],"default":"day_night","description":"默认卯至申取昼贵，酉至寅取夜贵"})
 }
 fn offset() -> Value {
     json!({"type":"number","minimum":-12,"maximum":14,"default":8.0,"description":"出生时当地相对 UTC 的小时偏移，含夏令时"})
@@ -50,43 +33,6 @@ fn lon() -> Value {
     json!({"type":"number","minimum":-180,"maximum":180,"description":"经度，东经为正，须同时传纬度"})
 }
 
-pub(super) fn qimen() -> JsonObject {
-    let stem = json!({"type":"string","enum":STEMS});
-    schema(
-        json!({"datetime":civil(),"yearStem":stem,"dayMasterStem":stem}),
-        &["datetime"],
-    )
-}
-
-pub(super) fn daliuren() -> JsonObject {
-    schema(
-        json!({
-            "datetime":datetime(),"zhanShi":branch(),"numberSum":numbered_branch("按报数取占时，1 为子，12 为亥，循环计数。与 zhanShi 互斥"),"guiRenRule":rule(),
-            "birthYearGz": string("本命年干支，如壬午"), "gender":gender(),
-            "virtualAge":{"type":"integer","minimum":1,"maximum":120,"description":"与 gender 一同提供以计算行年"}
-        }),
-        &["datetime"],
-    )
-}
-
-pub(super) fn jinkoujue() -> JsonObject {
-    schema(
-        json!({"datetime":datetime(),"difen":branch(),"number":numbered_branch("按报数取地分，1 为子，12 为亥，循环计数。与 difen 二选一"),"guiRenRule":rule()}),
-        &["datetime"],
-    )
-}
-
-pub(super) fn meihua() -> JsonObject {
-    schema(
-        json!({
-            "mode":{"type":"string","enum":["time","number"],"description":"time 需 datetime，number 需 num1、num2，可用 num3 直接定动爻"},
-            "datetime":civil(),"num1":count(),"num2":count(),"num3":count(),"hourBranch":branch(),
-            "includeHour":{"type":"boolean","default":true,"description":"两数起卦时加上所给的时辰数"}
-        }),
-        &["mode"],
-    )
-}
-
 pub(super) fn heluo() -> JsonObject {
     schema(
         json!({
@@ -94,19 +40,6 @@ pub(super) fn heluo() -> JsonObject {
             "yuan":{"type":"string","enum":["auto","上元","中元","下元"],"default":"auto"}
         }),
         &["datetime", "gender"],
-    )
-}
-
-pub(super) fn liuyao() -> JsonObject {
-    schema(
-        json!({
-            "datetime":civil(),
-            "mode":{"type":"string","enum":["coins","lines","time","number"],"description":"coins 或 lines 需提供 lines，number 需 num1、num2"},
-            "lines":{"type":"array","minItems":6,"maxItems":6,"items":{"type":"integer","minimum":6,"maximum":9},
-            "description":"初爻至上爻，6 老阴、7 少阳、8 少阴、9 老阳"},
-            "num1":count(),"num2":count(),"num3":count()
-        }),
-        &["datetime", "mode"],
     )
 }
 
