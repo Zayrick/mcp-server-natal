@@ -24,6 +24,9 @@ enum SchemaKind {
     Firdaria,
     Relocation,
     Vedic,
+    Progressions,
+    VedicNatal,
+    Bazhai,
 }
 
 #[derive(Clone, Copy)]
@@ -34,7 +37,7 @@ pub struct ToolSpec {
     schema: SchemaKind,
 }
 
-const TOOL_SPECS: [ToolSpec; 16] = [
+const TOOL_SPECS: [ToolSpec; 19] = [
     ToolSpec {
         name: "bazi_chart",
         title: "八字排盘",
@@ -98,13 +101,19 @@ const TOOL_SPECS: [ToolSpec; 16] = [
     ToolSpec {
         name: "heluo_chart",
         title: "河洛理数排盘",
-        description: "适用场景: 查看先后天卦、元堂与运爻。不要以卦名断命。下一步: 传入 targetYear 展开流年和流月。",
+        description: "适用场景: 按出生时间与性别查看河洛理数的先后天卦、元堂与运爻。不要以卦名断命。下一步: 传入 targetYear 展开流年和流月。",
         schema: SchemaKind::Heluo,
+    },
+    ToolSpec {
+        name: "bazhai_mingua",
+        title: "八宅命卦与紫白九星",
+        description: "适用场景: 按出生年（立春换年）与性别查看八宅命卦、东西四命、四吉四凶方位与本命星；传入 targetYear 展开流年九宫飞星与月星。不要据此直接断宅运吉凶。下一步: 结合实际坐向核对方位。",
+        schema: SchemaKind::Bazhai,
     },
     ToolSpec {
         name: "astro_natal",
         title: "西洋占星本命盘",
-        description: "适用场景: 查看热带黄经、顺逆与本命相位。不要由星位直接判断性格。下一步: 提供经纬度查看四轴与整宫。",
+        description: "适用场景: 查看出生时刻的热带黄经、顺逆、必然尊贵、元素模式分布、月相与本命相位（含入出相）；提供经纬度后加列四轴、整宫或 Placidus 宫位、福点与命主星。不要由星位直接判断性格。下一步: 调用 astro_transits 或 astro_progressions 看年度触发。",
         schema: SchemaKind::Natal,
     },
     ToolSpec {
@@ -112,6 +121,12 @@ const TOOL_SPECS: [ToolSpec; 16] = [
         title: "占星精确行运与日月食",
         description: "适用场景: 扫描指定公历年或日期区间的相位与食相。不要将命中视为事件预言。下一步: 缩小日期范围核对驻停与容许度。",
         schema: SchemaKind::Transits,
+    },
+    ToolSpec {
+        name: "astro_progressions",
+        title: "次限推运与太阳弧",
+        description: "适用场景: 查看目标日的次限推运与太阳弧位置，并列出当年推运点与本命点精确成相的日期。不要将成相视为事件预言。下一步: 与 astro_transits 的同年行运合看。",
+        schema: SchemaKind::Progressions,
     },
     ToolSpec {
         name: "astro_firdaria_profection",
@@ -126,9 +141,15 @@ const TOOL_SPECS: [ToolSpec; 16] = [
         schema: SchemaKind::Relocation,
     },
     ToolSpec {
+        name: "vedic_natal",
+        title: "印度占星本命盘",
+        description: "适用场景: 查看 Lahiri 恒星黄道的九曜落座、月宿 Pada、尊贵、整宫与 D9 九分盘。不要由单颗星曜直接断事。下一步: 调用 vedic_dasha 查看当前大运与次运主星。",
+        schema: SchemaKind::VedicNatal,
+    },
+    ToolSpec {
         name: "vedic_dasha",
         title: "印度占星大运推演",
-        description: "适用场景: 按 Lahiri 月宿计算 Vimshottari 运期。不要直接推断运势。下一步: 选定短期窗口展开三级小运。",
+        description: "适用场景: 按出生月宿（Lahiri）计算 Vimshottari 大运、次运与三级小运。不要直接推断运势。下一步: 结合 vedic_natal 中运主星的落宫与尊贵，选定短期窗口展开三级小运。",
         schema: SchemaKind::Vedic,
     },
 ];
@@ -305,6 +326,9 @@ fn schema(kind: SchemaKind) -> JsonObject {
         SchemaKind::Firdaria => multi::firdaria(),
         SchemaKind::Relocation => multi::relocation(),
         SchemaKind::Vedic => multi::vedic(),
+        SchemaKind::Bazhai => multi::bazhai_mingua(),
+        SchemaKind::VedicNatal => multi::vedic_natal(),
+        SchemaKind::Progressions => multi::astro_progressions(),
     }
 }
 
@@ -405,14 +429,17 @@ mod tests {
                 "ziwei_scope_detail",
                 "ziwei_topic_context",
                 "heluo_chart",
+                "bazhai_mingua",
                 "astro_natal",
                 "astro_transits",
+                "astro_progressions",
                 "astro_firdaria_profection",
                 "astro_relocation",
+                "vedic_natal",
                 "vedic_dasha",
             ]
         );
-        assert_eq!(tools.len(), 16);
+        assert_eq!(tools.len(), 19);
     }
 
     #[test]

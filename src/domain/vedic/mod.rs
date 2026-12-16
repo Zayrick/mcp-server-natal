@@ -1,9 +1,12 @@
+mod natal;
+
 use super::shared::{
     Args, Arguments,
     datetime::{Birth, YEAR_DAYS, date, jan1},
     ephemeris::{lahiri, moon_longitude, norm},
     markdown::{report, table},
 };
+pub(super) use natal::natal;
 
 const NAKSHATRAS: [&str; 27] = [
     "Ashwini/娄宿",

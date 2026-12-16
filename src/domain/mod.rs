@@ -1,6 +1,7 @@
 //! Domain entry points. Library-specific types stay behind these modules.
 
 mod astro;
+mod bazhai;
 pub mod bazi;
 mod heluo;
 pub(crate) mod shared;
@@ -20,11 +21,14 @@ pub fn execute(tool: &str, arguments: &Map<String, Value>) -> Result<String, Str
         | "ziwei_scope_detail"
         | "ziwei_topic_context" => ziwei::execute(tool, arguments),
         "heluo_chart" => heluo::chart(arguments),
+        "bazhai_mingua" => bazhai::chart(arguments),
         "astro_natal" => astro::natal(arguments),
         "astro_transits" => astro::transits(arguments),
         "astro_firdaria_profection" => astro::firdaria(arguments),
         "astro_relocation" => astro::relocation(arguments),
+        "astro_progressions" => astro::progressions(arguments),
         "vedic_dasha" => vedic::dasha(arguments),
+        "vedic_natal" => vedic::natal(arguments),
         _ => Err(format!("Unknown tool: {tool}")),
     }
 }

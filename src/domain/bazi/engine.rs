@@ -446,6 +446,16 @@ fn pair_key(a: &str, b: &str) -> String {
     }
 }
 
+/// 天干四冲：甲庚、乙辛、丙壬、丁癸。戊己居中不论冲。
+fn stem_clash(a: &HeavenStem, b: &HeavenStem) -> Option<String> {
+    let pair = format!("{}{}", a.get_name(), b.get_name());
+    [
+        "甲庚", "庚甲", "乙辛", "辛乙", "丙壬", "壬丙", "丁癸", "癸丁",
+    ]
+    .contains(&pair.as_str())
+    .then(|| format!("{pair}相冲"))
+}
+
 fn branch_relations(a: EarthBranch, b: EarthBranch) -> Vec<String> {
     let pair = format!("{}{}", a.get_name(), b.get_name());
     let key = pair_key(&a.get_name(), &b.get_name());
@@ -503,6 +513,21 @@ fn relation_rows(eight_char: &EightChar) -> Vec<RelationRow> {
                         left_cycle.get_heaven_stem().get_name(),
                         right_cycle.get_heaven_stem().get_name(),
                         element.get_name()
+                    ),
+                });
+            }
+            if let Some(clash) = stem_clash(
+                &left_cycle.get_heaven_stem(),
+                &right_cycle.get_heaven_stem(),
+            ) {
+                rows.push(RelationRow {
+                    kind: "天干相冲".into(),
+                    relation: format!(
+                        "{}{} 与 {}{}: {clash}",
+                        PILLAR_LABELS[left],
+                        left_cycle.get_name(),
+                        PILLAR_LABELS[right],
+                        right_cycle.get_name()
                     ),
                 });
             }
@@ -654,10 +679,20 @@ fn pair_summary(left: &SixtyCycle, right: &SixtyCycle) -> String {
             element.get_name()
         ));
     }
+    relations.extend(stem_clash(
+        &left.get_heaven_stem(),
+        &right.get_heaven_stem(),
+    ));
     relations.extend(branch_relations(
         left.get_earth_branch(),
         right.get_earth_branch(),
     ));
+    let branch = left.get_earth_branch().get_name();
+    if branch == right.get_earth_branch().get_name()
+        && ["辰", "午", "酉", "亥"].contains(&branch.as_str())
+    {
+        relations.push(format!("{branch}{branch}自刑"));
+    }
     if relations.is_empty() {
         "无".into()
     } else {
@@ -702,7 +737,10 @@ fn special_relations(target: &SixtyCycle, eight_char: &EightChar) -> String {
 
 fn evidence(cycle: &SixtyCycle, day_master: &HeavenStem, eight_char: &EightChar) -> CycleEvidence {
     let mut detail = pillar_detail(cycle, day_master, false);
-    detail.shensha = shensha::cycle_hits(eight_char, &detail.earth_branch);
+    detail.shensha = shensha::cycle_hits(
+        eight_char,
+        &shensha::Pillar::new(detail.heaven_stem.clone(), detail.earth_branch.clone()),
+    );
     CycleEvidence {
         cycle: detail.pillar,
         ten_god: detail.ten_god,

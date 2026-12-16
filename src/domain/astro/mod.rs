@@ -1,14 +1,17 @@
 mod firdaria;
+mod natal;
+mod progressions;
 mod relocation;
 mod transits;
 
 use super::shared::{
     Args, Arguments,
-    datetime::{Birth, timestamp},
-    ephemeris::{AXES, Angles, Epoch, NAMES, delta, zodiac},
-    markdown::{report, table},
+    ephemeris::{Angles, Epoch, NAMES, delta, zodiac},
+    markdown::table,
 };
 pub(super) use firdaria::firdaria;
+pub(super) use natal::natal;
+pub(super) use progressions::progressions;
 pub(super) use relocation::relocation;
 pub(super) use transits::transits;
 
@@ -54,53 +57,76 @@ fn positions(utc: f64, lons: &[f64; 12], angles: Option<&Angles>) -> String {
     table(&["星体", "热带黄经", "星座度数", "运行", "整宫"], rows)
 }
 
-pub fn natal(args: &Args) -> Result<String, String> {
-    let birth = Birth::new(args, "datetime")?;
-    let lons = Epoch::new(birth.utc).all();
-    let angles = coordinates(args)?.map(|(lat, lon)| Angles::new(birth.utc, lat, lon, lons[0]));
-    let orb = args.number("orb").unwrap_or(6.0);
-    let mut aspects = Vec::new();
-    for (i, lon) in lons.iter().enumerate() {
-        for j in i + 1..lons.len() {
-            let distance = delta(*lon, lons[j]).abs();
-            for (angle, label) in ASPECTS {
-                let error = (distance - angle).abs();
-                if error <= orb {
-                    aspects.push(vec![
-                        NAMES[i].into(),
-                        format!("{label} {angle}°"),
-                        NAMES[j].into(),
-                        format!("{error:.3}°"),
-                    ])
-                }
-            }
-        }
+/// Domicile signs, Sun through Pluto (Aries = 0). Uranus, Neptune and Pluto
+/// use their modern rulerships.
+const DOMICILE: [&[usize]; 10] = [
+    &[4],
+    &[3],
+    &[2, 5],
+    &[1, 6],
+    &[0, 7],
+    &[8, 11],
+    &[9, 10],
+    &[10],
+    &[11],
+    &[7],
+];
+/// Exaltation signs of the seven traditional planets.
+const EXALTATION: [usize; 7] = [0, 1, 5, 11, 9, 3, 6];
+/// Traditional sign rulers as body indices, followed by the modern co-ruler where one exists.
+const RULERS: [(usize, Option<usize>); 12] = [
+    (4, None),
+    (3, None),
+    (2, None),
+    (1, None),
+    (0, None),
+    (2, None),
+    (3, None),
+    (4, Some(9)),
+    (5, None),
+    (6, None),
+    (6, Some(7)),
+    (5, Some(8)),
+];
+
+/// Essential dignity of a body (Sun = 0 … Pluto = 9) in a sign.
+fn dignity(body: usize, sign: usize) -> &'static str {
+    if DOMICILE[body].contains(&sign) {
+        "入庙"
+    } else if EXALTATION.get(body) == Some(&sign) {
+        "擢升"
+    } else if DOMICILE[body].contains(&((sign + 6) % 12)) {
+        "失势"
+    } else if EXALTATION.get(body) == Some(&((sign + 6) % 12)) {
+        "落陷"
+    } else {
+        "-"
     }
-    let axes = angles.as_ref().map(|a| {
-        let text = AXES
-            .iter()
-            .zip(a.axes)
-            .map(|(name, lon)| format!("{name} {}", zodiac(lon)))
-            .collect::<Vec<_>>()
-            .join("，");
-        format!(
-            "{text}，{}盘（isDayChart = {}）",
-            if a.day { "昼" } else { "夜" },
-            a.day
-        )
-    });
-    Ok(report(
-        "西洋占星本命盘",
-        vec![
-            Some(format!(
-                "UTC {}，当地偏移 {:+} 小时，主要相位容许度 {orb}°",
-                timestamp(birth.utc),
-                birth.offset
-            )),
-            axes,
-            Some(positions(birth.utc, &lons, angles.as_ref())),
-            Some(table(&["星体", "相位", "星体", "误差"], aspects)),
-        ],
-        "使用地心热带黄经与平均交点。四轴与整宫须有经纬度，相位仅为角距记录。",
-    ))
+}
+
+fn ruler(sign: usize) -> String {
+    match RULERS[sign] {
+        (classic, Some(modern)) => format!("{}/{}", NAMES[classic], NAMES[modern]),
+        (classic, None) => NAMES[classic].to_owned(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn dignities_and_rulers() {
+        assert_eq!(dignity(0, 4), "入庙");
+        assert_eq!(dignity(0, 0), "擢升");
+        assert_eq!(dignity(0, 10), "失势");
+        assert_eq!(dignity(0, 6), "落陷");
+        assert_eq!(dignity(4, 9), "擢升");
+        assert_eq!(dignity(9, 7), "入庙");
+        assert_eq!(dignity(9, 1), "失势");
+        assert_eq!(dignity(7, 6), "-");
+        assert_eq!(ruler(0), "火星");
+        assert_eq!(ruler(7), "火星/冥王星");
+        assert_eq!(ruler(11), "木星/海王星");
+    }
 }

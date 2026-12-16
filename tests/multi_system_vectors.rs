@@ -507,3 +507,361 @@ fn calendar_and_ephemeris_ranges_are_independent() {
         assert!(h.contains(yuan));
     }
 }
+
+const SAMPLE: &str = "1990-05-15 14:30";
+
+#[test]
+fn bazi_period_rules_follow_the_period_pillar() {
+    let body = chart(
+        "bazi_timeline",
+        json!({"datetime":SAMPLE,"gender":"男","startYear":2025,"count":3}),
+    );
+    // The natal day pillar 庚辰 is 魁罡 and 十恶大败; periods must not inherit it.
+    row(
+        &body,
+        &[
+            "| 2025 |",
+            "禄神、词馆、驿马、学堂、丧门、孤辰、空亡 |",
+            "劫煞、亡神、十恶大败 |",
+        ],
+    );
+    assert!(!row(&body, &["| 2026 |", "福星贵人"]).contains("魁罡"));
+    row(&body, &["| 2026 |", "福星贵人、灾煞、将星、阴差阳错 |"]);
+    // Stem clashes and a period branch repeating a natal self-punishing branch.
+    row(&body, &["| 2025 | 乙巳 |", "月柱辛巳:辛乙相冲"]);
+    row(&body, &["| 2026 | 丙午 |", "年柱庚午:午午自刑"]);
+    row(&body, &["| 2026 | 丙午 |", "胎元壬申:壬丙相冲"]);
+    row(&body, &["| 2027 | 丁未 |", "时柱癸未:癸丁相冲"]);
+    // bazi_structure ends with its next-step hint rather than a boundary.
+    let natal = invoke(
+        "bazi_structure",
+        json!({"datetime":"1984-03-10 12:00","gender":"女"}),
+    );
+    let natal = natal["content"][0]["text"].as_str().expect("text");
+    row(natal, &["| 天干相冲 | 月柱丁卯 与 日柱癸卯: 丁癸相冲 |"]);
+}
+
+#[test]
+fn ziwei_layer_transformations_and_topic_columns_agree() {
+    let base = json!({"birthDatetime":SAMPLE,"gender":"男","targetDatetime":"2026-12-16 10:00"});
+    let mut yearly = base.clone();
+    yearly["scope"] = json!("yearly");
+    let scope = chart("ziwei_scope_detail", yearly);
+    row(&scope, &["| 禄 | 天同 | 疾厄(辛巳) | 兄弟 |"]);
+    row(&scope, &["| 忌 | 廉贞 | 官禄(戊寅) | 财帛 |"]);
+    let mut topic = base;
+    topic["topic"] = json!("career");
+    let topic = chart("ziwei_topic_context", topic);
+    // Each row reports stars and transformations of the same yearly palace.
+    row(&topic, &["| 迁移 | 庚辰 |", "| 福德(戊子) | - | - |"]);
+    row(&topic, &["| 财帛 | 壬午 |", "| 官禄(戊寅) | - | 忌 |"]);
+    row(
+        &topic,
+        &["| 福德 | 戊子 |", "| 夫妻(甲申) | 流昌、流马 | - |"],
+    );
+}
+
+#[test]
+fn natal_dignities_balance_lots_and_placidus() {
+    let body = chart(
+        "astro_natal",
+        json!({"datetime":SAMPLE,"lat":31.23,"lon":121.47,"houseSystem":"placidus","includeMinorAspects":true}),
+    );
+    row(&body, &["| 月亮 |", "摩羯 24°20'", "| 失势 | 土星 |"]);
+    row(&body, &["| 木星 |", "| 擢升 | 月亮 |"]);
+    row(&body, &["| 冥王星 |", "| 入庙 | 火星/冥王星 |"]);
+    row(&body, &["| 土象 | 6 |"]);
+    row(&body, &["| 第10宫 | 巨蟹 01°33' | 月亮 |"]);
+    row(&body, &["| 太阳 | 半刑 45° | 木星 |", "入相"]);
+    row(&body, &["| 冥王星 | 半刑 45° | ASC |", "| - |"]);
+    contains(
+        &body,
+        &[
+            "月相 亏凸月",
+            "命主星（上升守护）金星",
+            "福点 双子 01°37'",
+            "分宫 Placidus",
+        ],
+    );
+    assert!(!body.contains("| 北交点 | 冲 180° | 南交点 |"));
+    let plain = chart("astro_natal", json!({"datetime":SAMPLE}));
+    assert!(!plain.contains("半刑"));
+    let msg = rejected(
+        "astro_natal",
+        json!({"datetime":SAMPLE,"houseSystem":"placidus"}),
+    );
+    assert!(msg.contains("placidus"), "{msg}");
+}
+
+#[test]
+fn progressions_snapshot_and_exact_dates() {
+    let body = chart(
+        "astro_progressions",
+        json!({"birthDatetime":SAMPLE,"targetDate":"2026-12-16","lat":31.23,"lon":121.47}),
+    );
+    contains(
+        &body,
+        &[
+            "年龄 36.59 岁",
+            "UTC 1990-06-20",
+            "太阳弧 35.07",
+            "次限月相 残月",
+            "太阳弧四轴：MC 狮子",
+        ],
+    );
+    row(
+        &body,
+        &[
+            "| 太阳 | 金牛 24°10' | 双子 29°14' |",
+            "已换座",
+            "双子 29°14'",
+        ],
+    );
+    row(&body, &["| 2026-06-06 | 次限 | 月亮 | 合 0° | 本命太阳 |"]);
+    row(
+        &body,
+        &["| 2026-05-17 | 太阳弧 | 水星 | 六合 60° | 本命金星 |"],
+    );
+    // Progressed outer planets never aspect their own natal degree.
+    assert!(!body.contains("| 次限 | 冥王星 | 合 0° | 本命冥王星 |"));
+    let msg = rejected(
+        "astro_progressions",
+        json!({"birthDatetime":SAMPLE,"targetDate":"1990-01-01"}),
+    );
+    assert!(msg.contains("targetDate"), "{msg}");
+}
+
+#[test]
+fn vedic_natal_rashi_navamsa_and_karaka() {
+    let body = chart(
+        "vedic_natal",
+        json!({"birthDatetime":SAMPLE,"lat":31.23,"lon":121.47}),
+    );
+    contains(
+        &body,
+        &[
+            "上升 Kanya/处女 07°44'",
+            "UttaraAshadha/斗宿 Pada 2",
+            "灵魂星（Atmakaraka）Mangala/火星",
+        ],
+    );
+    row(
+        &body,
+        &[
+            "| Shukra/金星 |",
+            "Revati/奎宿 1",
+            "| 入旺 | 7 | Dhanu/射手 |",
+        ],
+    );
+    row(&body, &["| Shani/土星 |", "| 逆行 | 入庙 | 5 |"]);
+    row(
+        &body,
+        &["| Surya/太阳 |", "Krittika/昴宿 2", "| 9 | Makara/摩羯 |"],
+    );
+    row(
+        &body,
+        &["| 第5宫 | Makara/摩羯 | Shani/土星 | Chandra/月亮、Shani/土星、Rahu/罗睺 |"],
+    );
+    // The dasha lord follows the same birth mansion.
+    let dasha = chart("vedic_dasha", json!({"birthDatetime":SAMPLE}));
+    contains(&dasha, &["UttaraAshadha/斗宿，Pada 2", "首运 太阳"]);
+}
+
+#[test]
+fn bazhai_life_trigram_and_flying_stars() {
+    let body = chart(
+        "bazhai_mingua",
+        json!({"birthDatetime":SAMPLE,"gender":"女","targetYear":2026}),
+    );
+    contains(
+        &body,
+        &[
+            "女命 本命星 五黄廉贞土，命卦 艮卦（东北），属西四命",
+            "下元七运（1984–2003）",
+        ],
+    );
+    row(&body, &["| 生气 | 吉 | 西南 |"]);
+    row(&body, &["| 绝命 | 凶 | 东南 |"]);
+    contains(
+        &body,
+        &[
+            "中宫 一白贪狼水；本命星飞临南",
+            "南 五黄廉贞土（本命星）",
+            "西北 二黑巨门土",
+        ],
+    );
+    row(&body, &["| 寅月 | 八白左辅土 |"]);
+    row(&body, &["| 丑月 | 六白武曲金 |"]);
+    // Born before 立春 1990: the year is still 己巳 1989, male 坤.
+    let early = chart(
+        "bazhai_mingua",
+        json!({"birthDatetime":"1990-01-20 14:30","gender":"男"}),
+    );
+    contains(
+        &early,
+        &[
+            "立春年 1989（己巳年）",
+            "男命 本命星 二黑巨门土，命卦 坤卦（西南）",
+        ],
+    );
+    let male = chart(
+        "bazhai_mingua",
+        json!({"birthDatetime":SAMPLE,"gender":"male"}),
+    );
+    contains(&male, &["命卦 坎卦（北），属东四命"]);
+    row(&male, &["| 天医 | 吉 | 东 |"]);
+}
+
+// Cases reported in an independent review against Swiss Ephemeris 2.10.
+
+#[test]
+fn applying_and_separating_across_an_exact_conjunction() {
+    // New moon of 2024-04-08 is exact near 18:22 UTC.
+    for (time, error, motion) in [
+        ("18:10", "0.105°", "入相"),
+        ("18:20", "0.008°", "入相"),
+        ("18:25", "0.040°", "出相"),
+    ] {
+        let body = chart(
+            "astro_natal",
+            json!({"datetime":format!("2024-04-08 {time}"),"tzOffsetHours":0}),
+        );
+        row(&body, &["| 太阳 | 合 0° | 月亮 |", error, motion]);
+    }
+}
+
+#[test]
+fn sidereal_moon_on_a_nakshatra_boundary() {
+    // Swiss Lahiri gives 146.66419°, just before 146°40' (Uttara Phalguni).
+    let body = chart(
+        "vedic_natal",
+        json!({"birthDatetime":"1990-06-01 04:47","tzOffsetHours":0}),
+    );
+    let moon = row(&body, &["| Chandra/月亮 |"]);
+    let lon = moon.split(" | ").nth(1).expect("longitude");
+    let lon = lon.trim_end_matches('°').parse::<f64>().expect("number");
+    assert!((lon - 146.66419).abs() < 0.0002, "{moon}");
+    contains(
+        moon,
+        &["PurvaPhalguni/张宿 4", "Venus/金星", "Vrischika/天蝎"],
+    );
+}
+
+#[test]
+fn solar_arc_angles_and_progression_boundaries() {
+    let body = chart(
+        "astro_progressions",
+        json!({"birthDatetime":"1990-06-01 12:00","targetDate":"2020-06-01","lat":31.23,"lon":121.47,"orb":3}),
+    );
+    // The summary and the aspect rows use the same directed ASC (天秤 10°18').
+    contains(&body, &["ASC 天秤 10°18'"]);
+    row(&body, &["| 太阳弧 | ASC | 拱 120° | 本命太阳 | 0.110° |"]);
+    let year = chart(
+        "astro_progressions",
+        json!({"birthDatetime":"1990-06-01 12:00","targetDate":"2026-06-01","lat":31.23,"lon":121.47}),
+    );
+    for event in [
+        "| 2026-01-29 | 次限 | 月亮 | 刑 90° | 本命火星 |",
+        "| 2026-03-11 | 次限 | 月亮 | 拱 120° | 本命金星 |",
+        "| 2026-04-16 | 太阳弧 | 冥王星 | 刑 90° | 本命月亮 |",
+        "| 2026-05-10 | 次限 | 水星 | 六合 60° | 本命月亮 |",
+        "| 2026-09-27 | 次限 | 月亮 | 合 0° | 本命天王星 |",
+        "| 2026-10-28 | 太阳弧 | 月亮 | 刑 90° | 本命土星 |",
+    ] {
+        row(&year, &[event]);
+    }
+    // The birth day itself is a valid target, even for an evening birth.
+    let birthday = chart(
+        "astro_progressions",
+        json!({"birthDatetime":"1990-06-01 18:00","targetDate":"1990-06-01"}),
+    );
+    contains(&birthday, &["年龄 0.00 岁"]);
+    let msg = rejected(
+        "astro_progressions",
+        json!({"birthDatetime":"1990-06-01 18:00","targetDate":"1990-05-31"}),
+    );
+    assert!(msg.contains("targetDate"), "{msg}");
+}
+
+#[test]
+fn bazi_structure_lists_stem_clashes() {
+    let result = invoke(
+        "bazi_structure",
+        json!({"datetime":"2024-08-04 08:30","gender":"男"}),
+    );
+    let body = result["content"][0]["text"].as_str().expect("text");
+    row(body, &["年柱甲辰 与 日柱庚子: 甲庚相冲"]);
+    row(body, &["年柱甲辰 与 时柱庚辰: 甲庚相冲"]);
+}
+
+// Cases from the second independent review.
+
+#[test]
+fn solar_arc_milestones_fast_angles_and_year_edges() {
+    let base = |target: &str, extra: Value| {
+        let mut args =
+            json!({"birthDatetime":"2000-01-01 12:00","tzOffsetHours":0,"targetDate":target});
+        for (k, v) in extra.as_object().expect("object") {
+            args[k] = v.clone();
+        }
+        chart("astro_progressions", args)
+    };
+    // A 60° arc: every directed point sextiles its own origin, listed once.
+    let milestone = base("2059-03-01", json!({}));
+    row(
+        &milestone,
+        &["| 2059-03-01 | 太阳弧 | 全部推进点（ASC 除外） | 六合 60° | 各自本命位置 |"],
+    );
+    // At 66.5°N the directed ASC moves several degrees between samples.
+    let polar = base("2026-02-14", json!({"lat":66.5,"lon":-39.059}));
+    row(
+        &polar,
+        &["| 2026-02-14 | 太阳弧 | ASC | 刑 90° | 本命太阳 |"],
+    );
+    // An exact aspect 0.22 s before local New Year stays in its own year.
+    let edge = json!({"lat":0,"lon":115.04353283});
+    let year = base("2026-06-01", edge.clone());
+    row(&year, &["| 2026-12-31 | 次限 | 太阳 | 刑 90° | 本命MC |"]);
+    // The solar-arc Sun is the progressed Sun and is not listed twice.
+    assert!(!year.contains("| 太阳弧 | 太阳 |"));
+    let next = base("2027-06-01", edge);
+    assert!(!next.contains("| 2027-01-01 | 次限 | 太阳 | 刑 90° | 本命MC |"));
+}
+
+#[test]
+fn vedic_retrograde_uses_sidereal_motion() {
+    // Saturn near its 2024 station: tropically still direct, sidereally retrograde.
+    let body = chart(
+        "vedic_natal",
+        json!({"birthDatetime":"2024-06-29 18:55","tzOffsetHours":0}),
+    );
+    row(&body, &["| Shani/土星 |", "| 逆行 |"]);
+}
+
+// Cases from the third independent review.
+
+#[test]
+fn stations_split_progression_searches_and_retrograde_flags() {
+    // Mercury stations retrograde just after this birth: the progressed
+    // Mercury leaves its natal degree and comes back on 2024-04-04.
+    let body = chart(
+        "astro_progressions",
+        json!({"birthDatetime":"2024-04-01 22:10","tzOffsetHours":0,"targetDate":"2024-04-01"}),
+    );
+    row(&body, &["| 2024-04-04 | 次限 | 水星 | 合 0° | 本命水星 |"]);
+    contains(&body, &["UTC 2024-04-01 22:10:00"]);
+    // The directed ASC equals the natal ASC exactly at birth.
+    let birth = chart(
+        "astro_progressions",
+        json!({"birthDatetime":"2000-01-01 12:00","tzOffsetHours":0,"targetDate":"2000-01-01","lat":31,"lon":-75}),
+    );
+    row(&birth, &["| 2000-01-01 | 太阳弧 | ASC | 合 0° | 本命ASC |"]);
+    // Mercury is already retrograde at 22:15, which a one-day difference misses.
+    let at = json!({"datetime":"2024-04-01 22:15","tzOffsetHours":0});
+    row(&chart("astro_natal", at), &["| 水星 | 27.2", "| 逆行 |"]);
+    let vedic = chart(
+        "vedic_natal",
+        json!({"birthDatetime":"2024-04-01 22:15","tzOffsetHours":0}),
+    );
+    row(&vedic, &["| Budha/水星 |", "| 逆行 |"]);
+}

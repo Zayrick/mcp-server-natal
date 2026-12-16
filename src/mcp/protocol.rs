@@ -377,10 +377,13 @@ mod tests {
                 "ziwei_scope_detail",
                 "ziwei_topic_context",
                 "heluo_chart",
+                "bazhai_mingua",
                 "astro_natal",
                 "astro_transits",
+                "astro_progressions",
                 "astro_firdaria_profection",
                 "astro_relocation",
+                "vedic_natal",
                 "vedic_dasha",
             ]
         );

@@ -138,12 +138,12 @@ pub fn pillar_hits(eight_char: &EightChar) -> [Vec<String>; 4] {
         .map(|names| names.into_iter().map(str::to_owned).collect())
 }
 
-/// 计算流运干支的分支神煞。
+/// 计算流运干支的神煞。
 ///
-/// 与参考实现一致：流运没有柱位提示，因此不加入天罗/地网、三奇和柱位专属规则，
-/// 但会附带日柱的魁罡、阴差阳错、十恶大败三项基础判断。
-pub fn cycle_hits(eight_char: &EightChar, target_branch: &str) -> Vec<String> {
-    context_cycle_hits(&context_from_eight_char(eight_char), target_branch)
+/// 流运没有柱位提示，因此不加入天罗/地网、三奇和柱位专属规则。魁罡、阴差阳错、
+/// 十恶大败按流运干支本身判断，不沿用本命日柱。
+pub fn cycle_hits(eight_char: &EightChar, target: &Pillar) -> Vec<String> {
+    context_cycle_hits(&context_from_eight_char(eight_char), target)
         .into_iter()
         .map(str::to_owned)
         .collect()
@@ -159,9 +159,11 @@ pub fn context_pillar_hits(context: &BaziShenshaContext) -> [Vec<&'static str>; 
     })
 }
 
-/// 对纯业务上下文计算一个流运分支的神煞。
-pub fn context_cycle_hits(context: &BaziShenshaContext, target_branch: &str) -> Vec<&'static str> {
-    calculate_branch_shensha(context, target_branch, None)
+/// 对纯业务上下文计算一个流运干支的神煞。
+pub fn context_cycle_hits(context: &BaziShenshaContext, target: &Pillar) -> Vec<&'static str> {
+    let mut names = calculate_branch_shensha(context, &target.branch, None);
+    check_pillar_name_shensha(&target.name(), &mut names);
+    names
 }
 
 /// 从纳音名称提取五行。taibu-core 学堂表只消费末尾的五行字。
@@ -388,7 +390,7 @@ fn calculate_branch_shensha(
     }
 
     if position_hint == Some(PillarPosition::Day) {
-        check_day_pillar_shensha(context, &mut names, true);
+        check_day_pillar_shensha(context, &mut names);
     }
 
     if let Some(position) = position_hint {
@@ -403,31 +405,27 @@ fn calculate_branch_shensha(
                 }
             }
         }
-    } else {
-        check_day_pillar_shensha(context, &mut names, false);
     }
 
     names
 }
 
-fn check_day_pillar_shensha(
-    context: &BaziShenshaContext,
-    names: &mut Vec<&'static str>,
-    include_full: bool,
-) {
-    let day_pillar = context.day.name();
-    if KUI_GANG.contains(&day_pillar.as_str()) {
+/// 魁罡、阴差阳错、十恶大败只看一柱干支本身。
+fn check_pillar_name_shensha(pillar: &str, names: &mut Vec<&'static str>) {
+    if KUI_GANG.contains(&pillar) {
         add_unique(names, "魁罡");
     }
-    if YIN_CHA_YANG_CUO.contains(&day_pillar.as_str()) {
+    if YIN_CHA_YANG_CUO.contains(&pillar) {
         add_unique(names, "阴差阳错");
     }
-    if SHI_E_DA_BAI.contains(&day_pillar.as_str()) {
+    if SHI_E_DA_BAI.contains(&pillar) {
         add_unique(names, "十恶大败");
     }
-    if !include_full {
-        return;
-    }
+}
+
+fn check_day_pillar_shensha(context: &BaziShenshaContext, names: &mut Vec<&'static str>) {
+    let day_pillar = context.day.name();
+    check_pillar_name_shensha(&day_pillar, names);
     if BA_ZHUAN.contains(&day_pillar.as_str()) {
         add_unique(names, "八专");
     }
@@ -1180,7 +1178,7 @@ mod tests {
     }
 
     #[test]
-    fn cycle_hits_keep_only_non_positional_rules_and_basic_day_rules() {
+    fn cycle_hits_judge_pillar_rules_on_the_cycle_itself() {
         let context = context(
             ("甲", "子"),
             ("戊", "寅"),
@@ -1190,8 +1188,10 @@ mod tests {
             Some("金"),
         );
 
-        let hits = context_cycle_hits(&context, "辰");
-        assert_eq!(hits, vec!["国印贵人", "流霞", "华盖", "魁罡", "十恶大败"]);
+        let hits = context_cycle_hits(&context, &Pillar::new("丙", "辰"));
+        assert_eq!(hits, vec!["国印贵人", "流霞", "华盖"]);
+        let hits = context_cycle_hits(&context, &Pillar::new("壬", "辰"));
+        assert_eq!(hits, vec!["国印贵人", "流霞", "华盖", "魁罡", "阴差阳错"]);
         assert!(!hits.contains(&"地网"));
         assert!(!hits.contains(&"金舆"));
     }
@@ -1252,8 +1252,8 @@ mod tests {
         assert!(hits[1].contains(&"天罗"));
         assert!(hits[2].contains(&"地网"));
         assert!(hits[3].contains(&"地网"));
-        assert!(!context_cycle_hits(&context, "戌").contains(&"天罗"));
-        assert!(!context_cycle_hits(&context, "辰").contains(&"地网"));
+        assert!(!context_cycle_hits(&context, &Pillar::new("甲", "戌")).contains(&"天罗"));
+        assert!(!context_cycle_hits(&context, &Pillar::new("甲", "辰")).contains(&"地网"));
     }
 
     #[test]
@@ -1271,12 +1271,17 @@ mod tests {
             .map(|names| names.into_iter().map(str::to_owned).collect());
         assert_eq!(pillar_hits(&eight_char), expected);
 
-        let expected_cycle: Vec<String> =
-            context_cycle_hits(&context_from_eight_char(&eight_char), "辰")
-                .into_iter()
-                .map(str::to_owned)
-                .collect();
-        assert_eq!(cycle_hits(&eight_char, "辰"), expected_cycle);
+        let expected_cycle: Vec<String> = context_cycle_hits(
+            &context_from_eight_char(&eight_char),
+            &Pillar::new("庚", "辰"),
+        )
+        .into_iter()
+        .map(str::to_owned)
+        .collect();
+        assert_eq!(
+            cycle_hits(&eight_char, &Pillar::new("庚", "辰")),
+            expected_cycle
+        );
     }
 
     #[test]

@@ -346,7 +346,16 @@ fn field_order(tool: &str) -> &'static [&'static str] {
             "language",
         ],
         "heluo_chart" => &["datetime", "gender", "targetYear", "yuan"],
-        "astro_natal" => &["datetime", "tzOffsetHours", "lat", "lon", "orb"],
+        "bazhai_mingua" => &["birthDatetime", "gender", "targetYear"],
+        "astro_natal" => &[
+            "datetime",
+            "tzOffsetHours",
+            "lat",
+            "lon",
+            "orb",
+            "houseSystem",
+            "includeMinorAspects",
+        ],
         "astro_transits" => &[
             "birthDatetime",
             "tzOffsetHours",
@@ -372,6 +381,14 @@ fn field_order(tool: &str) -> &'static [&'static str] {
             "cities",
             "angleOrb",
         ],
+        "astro_progressions" => &[
+            "birthDatetime",
+            "tzOffsetHours",
+            "targetDate",
+            "lat",
+            "lon",
+            "orb",
+        ],
         "vedic_dasha" => &[
             "birthDatetime",
             "tzOffsetHours",
@@ -379,6 +396,7 @@ fn field_order(tool: &str) -> &'static [&'static str] {
             "endYear",
             "includePratyantardasha",
         ],
+        "vedic_natal" => &["birthDatetime", "tzOffsetHours", "lat", "lon"],
         _ => &[],
     }
 }

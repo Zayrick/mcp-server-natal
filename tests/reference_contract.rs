@@ -1,7 +1,7 @@
 use rs_mcp_lunar::{contract::server_info_text, mcp::protocol};
 use serde_json::{Value, json};
 
-const TOOL_NAMES: [&str; 16] = [
+const TOOL_NAMES: [&str; 19] = [
     "bazi_chart",
     "bazi_structure",
     "bazi_timeline",
@@ -13,10 +13,13 @@ const TOOL_NAMES: [&str; 16] = [
     "ziwei_scope_detail",
     "ziwei_topic_context",
     "heluo_chart",
+    "bazhai_mingua",
     "astro_natal",
     "astro_transits",
+    "astro_progressions",
     "astro_firdaria_profection",
     "astro_relocation",
+    "vedic_natal",
     "vedic_dasha",
 ];
 
@@ -145,19 +148,24 @@ fn all_ten_tools_return_markdown_only() {
         ),
     ];
 
-    // FNV-1a fingerprints of the original registry entry, full Markdown,
-    // and the error for {}. Taken from the unmodified ten-tool Worker.
+    // FNV-1a fingerprints of the registry entry, full Markdown and the error
+    // for {}. Metadata and errors are unchanged from the original ten-tool
+    // Worker. Markdown was re-pinned for period shensha judged on the period
+    // pillar, stem clashes and period self-punishment (bazi_timeline,
+    // bazi_period_detail), layer four-transformation landing palaces
+    // (ziwei_scope_detail) and yearly stars read from the yearly palace
+    // (ziwei_topic_context). Re-pin only for an intended output change.
     let baseline: [(u64, u64, u64); 10] = [
         (0x60c44a10ca089877, 0xcaf51cd6e6782ed9, 0x3e7df3167debdb25),
         (0x403d8df34ab0205e, 0x3a56f7f51fc593c8, 0x609e35076b4e7264),
-        (0x60fc5e36293f5984, 0xc13d9865357814c0, 0xaafdce7628af9368),
-        (0xbe63d7c487f58b7c, 0xa6cbeaf2e9c79f69, 0x4b0b205f6aff25f7),
+        (0x60fc5e36293f5984, 0xb6de2e825f33ee64, 0xaafdce7628af9368),
+        (0xbe63d7c487f58b7c, 0xb66fd56a02c6ce49, 0x4b0b205f6aff25f7),
         (0x867b0cdff94812d6, 0x81a5cfab010b0fa9, 0x96074aeb892f9f05),
         (0xb3ea406aae1e8fca, 0xb2ba05f0404b060a, 0x9c73821e53dc5cc5),
         (0xdca3df2a5db92f09, 0xb7e0585bdbf28bd5, 0x569991badd5cb332),
         (0xcf4a6b2dfe6e4ea8, 0x84f4ed4388e7a1a6, 0xd788b5a60a14db07),
-        (0x36f7154a58027df3, 0xc15b9cfa9573da65, 0x80d42c0251c31ece),
-        (0x187d623157280f99, 0xf7b719768f0e622a, 0x761044a601c1fc20),
+        (0x36f7154a58027df3, 0x1b672af115633abf, 0x80d42c0251c31ece),
+        (0x187d623157280f99, 0xacc17ff62cf1ece7, 0x761044a601c1fc20),
     ];
     fn fingerprint(s: &str) -> u64 {
         s.bytes().fold(0xcbf29ce484222325u64, |h, b| {
@@ -298,16 +306,28 @@ fn appended_tools_publish_schemas_and_bounded_markdown() {
             "datetime gender targetYear yuan",
         ),
         (
+            "bazhai_mingua",
+            "八宅命卦与紫白九星",
+            json!({"birthDatetime":"2003-01-06 01:30","gender":"女","targetYear":2026}),
+            "birthDatetime gender targetYear",
+        ),
+        (
             "astro_natal",
             "西洋占星本命盘",
-            json!({"datetime":"2003-01-06 01:30"}),
-            "datetime tzOffsetHours lat lon orb",
+            json!({"datetime":"2003-01-06 01:30","lat":31.23,"lon":121.47,"houseSystem":"placidus","includeMinorAspects":true}),
+            "datetime tzOffsetHours lat lon orb houseSystem includeMinorAspects",
         ),
         (
             "astro_transits",
             "占星精确行运与日月食",
             json!({"birthDatetime":"2003-01-06 01:30","year":2023}),
             "birthDatetime tzOffsetHours year startDate endDate transitPlanets maxOrb includeEclipses",
+        ),
+        (
+            "astro_progressions",
+            "次限推运与太阳弧",
+            json!({"birthDatetime":"2003-01-06 01:30","targetDate":"2026-12-16","lat":31.23,"lon":121.47}),
+            "birthDatetime tzOffsetHours targetDate lat lon orb",
         ),
         (
             "astro_firdaria_profection",
@@ -320,6 +340,12 @@ fn appended_tools_publish_schemas_and_bounded_markdown() {
             "太阳返照与ACG地理重定位",
             json!({"birthDatetime":"2003-01-06 01:30"}),
             "birthDatetime tzOffsetHours solarReturnYear cities angleOrb",
+        ),
+        (
+            "vedic_natal",
+            "印度占星本命盘",
+            json!({"birthDatetime":"2003-01-06 01:30","lat":31.23,"lon":121.47}),
+            "birthDatetime tzOffsetHours lat lon",
         ),
         (
             "vedic_dasha",

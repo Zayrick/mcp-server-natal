@@ -1,6 +1,6 @@
 # rs-mcp-lunar
 
-This Rust MCP server provides 16 calendar, chart and ephemeris tools across five domains. It runs as a WebAssembly Cloudflare Worker with a stateless Streamable HTTP endpoint at `/lunar`. Tools return Markdown tables of calculations and their assumptions.
+This Rust MCP server provides 19 calendar, chart and ephemeris tools across six domains. Every tool works from birth data: natal charts and the periods, progressions and transits projected from them. It runs as a WebAssembly Cloudflare Worker with a stateless Streamable HTTP endpoint at `/lunar`. Tools return Markdown tables of calculations and their assumptions.
 
 ## Tools
 
@@ -9,10 +9,11 @@ This Rust MCP server provides 16 calendar, chart and ephemeris tools across five
 | BaZi | `bazi_chart`, `bazi_structure`, `bazi_timeline`, `bazi_period_detail`, `bazi_shensha` |
 | Zi Wei Dou Shu | `ziwei_chart`, `ziwei_palace_detail`, `ziwei_horoscope_overview`, `ziwei_scope_detail`, `ziwei_topic_context` |
 | He Luo Li Shu | `heluo_chart` |
-| Western astrology | `astro_natal`, `astro_transits`, `astro_firdaria_profection`, `astro_relocation` |
-| Vedic astrology | `vedic_dasha` |
+| Eight Mansions and flying stars | `bazhai_mingua` |
+| Western astrology | `astro_natal`, `astro_transits`, `astro_progressions`, `astro_firdaria_profection`, `astro_relocation` |
+| Vedic astrology | `vedic_natal`, `vedic_dasha` |
 
-Use `tools/list` for input schemas. The first ten entries retain their original order and contracts. The new tools use local civil time in `YYYY-MM-DD HH:MM` format. The four Western tools and `vedic_dasha` accept a fixed `tzOffsetHours` (default +8). Supply both latitude and east-positive longitude to calculate angles and whole-sign houses.
+Use `tools/list` for input schemas. The first ten entries retain their original order, names and schemas. The other tools use local civil time in `YYYY-MM-DD HH:MM` format. The Western and Vedic tools accept a fixed `tzOffsetHours` (default +8). Supply both latitude and east-positive longitude to calculate angles, houses and the Vedic ascendant.
 
 For example, this MCP request scans a calendar year with the default outer planets, mean north node and eclipse search.
 

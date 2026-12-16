@@ -505,6 +505,10 @@ pub(crate) fn scope_detail(
             ],
             palace_rows,
         )),
+        Some(md_table(
+            &["运限四化", "星曜", "落入原盘宫位", "对应运限宫位"],
+            layer_mutagen_rows(context, layer),
+        )),
         Some(focus_section),
         Some("边界: 此工具只展开一个运限层级。专题整合请调用 ziwei_topic_context。".to_owned()),
     ]))
@@ -553,7 +557,7 @@ pub(crate) fn topic_context(
                         stem_branch(palace, language)
                     )
                 }),
-                layer_stars_at(yearly_layer, natal.branch, language),
+                layer_stars_at(yearly_layer, yearly.branch(), language),
                 value_or_dash(&mutagen_hits),
             ])
         })
@@ -731,6 +735,48 @@ fn layer_mutagen_stars(layer: &TemporalLayer, language: Language) -> String {
         .collect::<Vec<_>>()
         .join("、");
     value_or_dash(&names)
+}
+
+/// 运限天干四化分别落在哪个原盘宫位，以及该宫在本层运限中的宫名。
+fn layer_mutagen_rows(context: &HoroscopeContext, layer: &TemporalLayer) -> Vec<Vec<String>> {
+    let language = context.natal.language;
+    MUTAGENS
+        .iter()
+        .filter_map(|mutagen| {
+            let activation = layer
+                .activations()
+                .iter()
+                .find(|activation| activation.mutagen() == *mutagen)?;
+            let star = activation.target_star();
+            let branch = context
+                .natal
+                .chart
+                .stars()
+                .into_iter()
+                .find(|fact| fact.placement().name() == star)
+                .map(|fact| fact.palace().branch());
+            let natal = branch.and_then(|branch| palace_by_branch(&context.natal.view, branch));
+            let runtime = branch
+                .and_then(|branch| {
+                    layer
+                        .palace_layout()
+                        .and_then(|layout| layout.name_for_branch(branch))
+                })
+                .map_or_else(dash, |name| language.palace(name).to_owned());
+            Some(vec![
+                language.mutagen(*mutagen).to_owned(),
+                language.star(star).to_owned(),
+                natal.map_or_else(dash, |palace| {
+                    format!(
+                        "{}({})",
+                        language.palace(palace.name),
+                        stem_branch(palace, language)
+                    )
+                }),
+                runtime,
+            ])
+        })
+        .collect()
 }
 
 fn layer_stars_at(layer: &TemporalLayer, branch: EarthlyBranch, language: Language) -> String {

@@ -1,5 +1,6 @@
 //! Geocentric tropical ecliptic coordinates of date, in degrees.
 //! Inputs are UTC Julian days. Only orbital arguments use terrestrial time.
+mod pluto;
 mod vsop;
 
 use tyme4rs::tyme::{jd::J2000, util::ShouXingUtil as Sky};
@@ -77,9 +78,18 @@ pub fn moon_longitude(utc: f64) -> f64 {
     norm((Sky::mlon(t, -1) + Sky::nutation_lon2(t)).to_degrees())
 }
 
+/// True Lahiri ayanamsa in degrees, as used by Swiss Ephemeris: the value
+/// 23.245524743° at JD 2435553.5 (1956-03-21) carried by the IAU 2006
+/// general precession in longitude, plus the nutation in longitude, so that
+/// sidereal = apparent tropical longitude − ayanamsa.
 pub fn lahiri(utc: f64) -> f64 {
+    const T0: f64 = (2435553.5 - J2000) / 36525.0;
+    let precession = |t: f64| {
+        t * (5028.796195
+            + t * (1.1054348 + t * (0.00007964 + t * (-0.000023857 - t * 0.0000000383))))
+    };
     let t = centuries(utc);
-    23.853056 + t * (1.3969713 + 0.0003088 * t)
+    23.245524743 + (precession(t) - precession(T0)) / 3600.0 + Sky::nutation_lon2(t).to_degrees()
 }
 
 fn node(t: f64) -> f64 {
@@ -133,30 +143,33 @@ fn orbit(body: usize, t: f64) -> [f64; 3] {
     })
 }
 
-// Pluto lies outside VSOP87. Schlyter §14, six harmonics of Pluto's
-// mean longitude plus the Saturn-Pluto term, epoch 2000 January 0.
+/// Pluto lies outside VSOP87. Evaluate the DE440 Chebyshev fit in the
+/// J2000 ecliptic, then precess to the ecliptic and equinox of date
+/// (Meeus, Astronomical Algorithms, eq. 21.5) to match VSOP87D.
 fn pluto(t: f64) -> [f64; 3] {
-    let d = t * 36525.0 + 1.5;
-    let p = (238.95 + 0.003968789 * d).to_radians();
-    let sp = (50.03 + 0.033459652 * d).to_radians() - p;
-    let mut l = 238.9508 + 0.00400703 * d + 0.020 * sp.sin() - 0.010 * sp.cos();
-    let mut b = -3.9082 + 0.011 * sp.cos();
-    let mut r = 40.72;
-    let terms = [
-        [-19.799, 19.848, -5.453, -14.975, 6.68, 6.90],
-        [0.897, -4.956, 3.527, 1.673, -1.18, -0.03],
-        [0.610, 1.211, -1.051, 0.328, 0.15, -0.14],
-        [-0.341, -0.190, 0.179, -0.292, 0.0, 0.0],
-        [0.128, -0.034, 0.019, 0.100, 0.0, 0.0],
-        [-0.038, 0.031, -0.031, -0.026, 0.0, 0.0],
-    ];
-    for (i, [la, lb, ba, bb, ra, rb]) in terms.into_iter().enumerate() {
-        let (sin, cos) = ((i + 1) as f64 * p).sin_cos();
-        l += la * sin + lb * cos;
-        b += ba * sin + bb * cos;
-        r += ra * sin + rb * cos;
-    }
-    [l.to_radians(), b.to_radians(), r]
+    use pluto::{END, SEGMENTS, START};
+    let jd = J2000 + t * 36525.0;
+    let span = (END - START) / SEGMENTS.len() as f64;
+    let k = (((jd - START) / span).floor().max(0.0) as usize).min(SEGMENTS.len() - 1);
+    let x = 2.0 * (jd - START - k as f64 * span) / span - 1.0;
+    let [px, py, pz] = SEGMENTS[k].map(|coef| {
+        // Clenshaw recurrence for a Chebyshev series.
+        let (mut b1, mut b2) = (0.0, 0.0);
+        for &c in coef[1..].iter().rev() {
+            (b1, b2) = (2.0 * x * b1 - b2 + c, b1);
+        }
+        x * b1 - b2 + coef[0]
+    });
+    let r = (px * px + py * py + pz * pz).sqrt();
+    let (l0, b0) = (py.atan2(px), (pz / r).asin());
+    let arcsec = |v: f64| (v / 3600.0).to_radians();
+    let eta = arcsec(t * (47.0029 + t * (-0.03302 + t * 0.000060)));
+    let pi = (174.876384_f64).to_radians() + arcsec(t * (-869.8089 + t * 0.03536));
+    let p = arcsec(t * (5029.0966 + t * (1.11113 - t * 0.000006)));
+    let a = eta.cos() * b0.cos() * (pi - l0).sin() - eta.sin() * b0.sin();
+    let b = b0.cos() * (pi - l0).cos();
+    let c = eta.cos() * b0.sin() + eta.sin() * b0.cos() * (pi - l0).sin();
+    [p + pi - a.atan2(b), c.asin(), r]
 }
 
 fn xyz([l, b, r]: [f64; 3]) -> [f64; 3] {
@@ -190,8 +203,9 @@ impl Epoch {
         match body {
             0 => sun_apparent_longitude(self.utc),
             1 => moon_longitude(self.utc),
-            10 => node(self.t),
-            11 => norm(node(self.t) + 180.0),
+            // Mean node referred to the true equinox, like the planets.
+            10 => norm(node(self.t) + self.nutation.to_degrees()),
+            11 => norm(node(self.t) + self.nutation.to_degrees() + 180.0),
             _ => {
                 let geocentric = |t| {
                     let position = if body == 9 {
@@ -234,28 +248,124 @@ pub const AXES: [&str; 4] = ["MC", "ASC", "IC", "DSC"];
 pub struct Angles {
     pub axes: [f64; 4],
     pub day: bool,
+    /// Right ascension of the MC, obliquity and geographic latitude, in degrees.
+    ramc: f64,
+    obliquity: f64,
+    lat: f64,
 }
 
 impl Angles {
     pub fn new(utc: f64, lat: f64, lon: f64, sun: f64) -> Self {
-        let (s, c) = (gmst(utc) + lon).to_radians().sin_cos();
-        let (se, ce) = (23.439291 - 0.0130042 * centuries(utc))
-            .to_radians()
-            .sin_cos();
+        // Apparent sidereal time and the true obliquity of date.
+        let t = centuries(utc);
+        let mean_obliquity = 23.439291 - 0.0130042 * t;
+        let obliquity = mean_obliquity + nutation_obliquity(t);
+        let equation_of_equinoxes =
+            Sky::nutation_lon2(t).to_degrees() * mean_obliquity.to_radians().cos();
+        let ramc = norm(gmst(utc) + equation_of_equinoxes + lon);
+        let (s, c) = ramc.to_radians().sin_cos();
+        let (se, ce) = obliquity.to_radians().sin_cos();
         let phi = lat.to_radians();
-        let mc = norm(s.atan2(c * ce).to_degrees());
-        let asc = norm(c.atan2(-s * ce - phi.tan() * se).to_degrees());
         // Equatorial unit vector of the Sun dotted with the local zenith.
         let (sl, cl) = sun.to_radians().sin_cos();
         let day = phi.cos() * (c * cl + s * sl * ce) + phi.sin() * sl * se >= 0.0;
+        Self::from_ramc(ramc, obliquity, lat, day)
+    }
+
+    fn from_ramc(ramc: f64, obliquity: f64, lat: f64, day: bool) -> Self {
+        let (s, c) = ramc.to_radians().sin_cos();
+        let (se, ce) = obliquity.to_radians().sin_cos();
+        let mc = norm(s.atan2(c * ce).to_degrees());
+        let asc = norm(c.atan2(-s * ce - lat.to_radians().tan() * se).to_degrees());
         Self {
             axes: [mc, asc, norm(mc + 180.0), norm(asc + 180.0)],
             day,
+            ramc,
+            obliquity,
+            lat,
         }
+    }
+
+    /// Directs the MC along the ecliptic by `arc` degrees and recomputes the
+    /// other angles for the same latitude, as in solar-arc directions.
+    /// Only the axes are returned: day or night belongs to the natal chart.
+    pub fn directed(&self, arc: f64) -> [f64; 4] {
+        // Avoid a trigonometric round trip at the birth instant itself.
+        if arc == 0.0 {
+            return self.axes;
+        }
+        let (s, c) = (self.axes[0] + arc).to_radians().sin_cos();
+        let ramc = norm(
+            (s * self.obliquity.to_radians().cos())
+                .atan2(c)
+                .to_degrees(),
+        );
+        Self::from_ramc(ramc, self.obliquity, self.lat, self.day).axes
     }
     pub fn house(&self, lon: f64) -> usize {
         (sign(lon) + 12 - sign(self.axes[1])) % 12 + 1
     }
+
+    /// Ecliptic longitude of the point whose right ascension is `ra`.
+    fn ecliptic_at(&self, ra: f64) -> f64 {
+        let (s, c) = ra.to_radians().sin_cos();
+        norm(s.atan2(c * self.obliquity.to_radians().cos()).to_degrees())
+    }
+
+    /// Diurnal semi-arc of an ecliptic point, in degrees of right ascension.
+    fn diurnal_semi_arc(&self, lon: f64) -> f64 {
+        let dec = (self.obliquity.to_radians().sin() * lon.to_radians().sin()).asin();
+        let x = -self.lat.to_radians().tan() * dec.tan();
+        x.clamp(-1.0, 1.0).acos().to_degrees()
+    }
+
+    /// Placidus cusps 1–12. Each intermediate cusp trisects the semi-arc of
+    /// its own ecliptic point, solved by fixed-point iteration. Latitudes are
+    /// already limited to ±66.5°, where every ecliptic point rises and sets.
+    pub fn placidus(&self) -> [f64; 12] {
+        let mut cusps = [0.0; 12];
+        cusps[0] = self.axes[1];
+        cusps[9] = self.axes[0];
+        // (cusp index, fraction of the semi-arc, above the horizon)
+        for (index, fraction, above) in [
+            (10, 1.0 / 3.0, true),
+            (11, 2.0 / 3.0, true),
+            (1, 2.0 / 3.0, false),
+            (2, 1.0 / 3.0, false),
+        ] {
+            let mut lon = self.ecliptic_at(self.ramc + 30.0 * (index as f64 - 9.0));
+            for _ in 0..50 {
+                let dsa = self.diurnal_semi_arc(lon);
+                let ra = if above {
+                    self.ramc + fraction * dsa
+                } else {
+                    self.ramc + 180.0 - fraction * (180.0 - dsa)
+                };
+                let next = self.ecliptic_at(ra);
+                let done = delta(next, lon).abs() < 1e-9;
+                lon = next;
+                if done {
+                    break;
+                }
+            }
+            cusps[index] = lon;
+        }
+        for index in [1, 2, 10, 11, 0, 9] {
+            cusps[(index + 6) % 12] = norm(cusps[index] + 180.0);
+        }
+        cusps
+    }
+}
+
+/// Nutation in obliquity in degrees, from the four leading terms of
+/// Meeus, Astronomical Algorithms, chapter 22 (about 0.1″).
+fn nutation_obliquity(t: f64) -> f64 {
+    let omega = (125.04452 - 1934.136261 * t).to_radians();
+    let sun = (280.4665 + 36000.7698 * t).to_radians();
+    let moon = (218.3165 + 481267.8813 * t).to_radians();
+    (9.20 * omega.cos() + 0.57 * (2.0 * sun).cos() + 0.10 * (2.0 * moon).cos()
+        - 0.09 * (2.0 * omega).cos())
+        / 3600.0
 }
 
 /// Newton iteration on a wrapped angular residual, seeded near the event.
@@ -341,17 +451,62 @@ mod tests {
             let epoch = Epoch::new(jd);
             for (body, reference) in expected.into_iter().enumerate() {
                 let error = delta(epoch.longitude(body), reference).abs();
-                assert!(
-                    error < if body == 9 { 0.03 } else { 0.005 },
-                    "{jd} {} {error}",
-                    PLANETS[body]
-                );
+                assert!(error < 0.005, "{jd} {} {error}", PLANETS[body]);
             }
             assert!((moon_latitude(jd) - lat).abs() < 0.03);
         }
         assert!(delta(gmst(J2000), 280.46061837).abs() < 1e-7);
         assert!(delta(node(0.0), 125.04455).abs() < 0.0001);
-        assert!((lahiri(J2000) - 23.853056).abs() < 0.001);
+        // Swiss Ephemeris 2.10 true Lahiri ayanamsa (mean plus nutation).
+        for (jd, reference) in [
+            (2415021.0, 22.4605497 + 17.52 / 3600.0),
+            (2448043.0, 23.7231622 + 12.35 / 3600.0),
+            (2451545.0, 23.8570924 - 13.93 / 3600.0),
+            (2488434.0, 25.2682146 + 8.68 / 3600.0),
+        ] {
+            assert!((lahiri(jd) - reference).abs() < 0.0002, "{jd}");
+        }
+    }
+
+    #[test]
+    fn pluto_matches_horizons_apparent_longitude() {
+        // JPL Horizons observer quantity 31 (geocentric apparent ecliptic
+        // longitude of date), UT, PLU060/DE440.
+        for (jd, reference) in [
+            (2415021.0, 75.2427825),
+            (2433464.0, 136.6520244),
+            (2448043.0, 225.7421498),
+            (2451545.0, 251.4547644),
+            (2461390.5, 303.9074083),
+            (2469808.0, 337.5415366),
+            (2488434.0, 33.3816411),
+        ] {
+            let error = delta(Epoch::new(jd).longitude(9), reference).abs();
+            assert!(error < 0.0005, "{jd} {error}");
+        }
+    }
+
+    #[test]
+    fn placidus_cusps_meet_the_angles() {
+        let angles = Angles::new(2448026.770833, 31.23, 121.47, 54.175);
+        let cusps = angles.placidus();
+        assert!(delta(cusps[0], angles.axes[1]).abs() < 1e-9);
+        assert!(delta(cusps[9], angles.axes[0]).abs() < 1e-9);
+        // Cusps advance through the zodiac and opposite cusps are 180° apart.
+        for i in 0..12 {
+            assert!(norm(cusps[(i + 1) % 12] - cusps[i]) < 90.0, "{i}");
+            assert!((delta(cusps[(i + 6) % 12], cusps[i]).abs() - 180.0).abs() < 1e-9);
+        }
+        // At the equator Placidus cusps above the horizon split RA evenly.
+        let equator = Angles::new(2451545.0, 0.0, 0.0, 280.0).placidus();
+        let ra = |lon: f64| {
+            let (s, c) = lon.to_radians().sin_cos();
+            norm((s * 23.4393_f64.to_radians().cos()).atan2(c).to_degrees())
+        };
+        assert!((norm(ra(equator[10]) - ra(equator[9])) - 30.0).abs() < 1e-3);
+        let directed = angles.directed(10.0);
+        assert!(delta(directed[0], angles.axes[0] + 10.0).abs() < 1e-9);
+        assert!(delta(angles.directed(0.0)[1], angles.axes[1]).abs() < 1e-9);
     }
 
     #[test]
